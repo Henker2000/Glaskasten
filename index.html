@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Glaskasten</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Glaskasten">
+<meta name="theme-color" content="#060a1c">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{--nacht:#060a1c;--blau:#1b3fc4;--linie:#ff6fc3;--orange:#f0582a;--gold:#f6b73c;--weiss:#f4f6ff;--leise:#a9b4dc;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+  --schmal:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  --text:"Avenir Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;touch-action:none;background:var(--nacht);color:var(--weiss);
+  font-family:var(--text);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input{-webkit-user-select:text;user-select:text;font-size:16px}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;background:none;touch-action:manipulation;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.weg{display:none!important}
+.scroll{overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+
+/* Bedienung im Spiel */
+#touch{position:fixed;inset:0;touch-action:none}
+#stick{position:fixed;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:2px solid rgba(255,255,255,.34);background:rgba(20,34,90,.28);opacity:.55;pointer-events:none;will-change:transform}
+#stick.an{opacity:1;border-color:var(--linie)}
+#knauf{position:absolute;left:32px;top:32px;width:56px;height:56px;border-radius:50%;background:rgba(244,246,255,.88);will-change:transform}
+#tasten{position:fixed;width:176px;height:176px;right:calc(14px + var(--sar));bottom:calc(22px + var(--sab));pointer-events:none}
+.links #tasten{right:auto;left:calc(14px + var(--sal))}
+.taste{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;width:74px;height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font-family:var(--schmal);font-weight:700;font-size:14px;background:rgba(14,24,68,.78);border:2px solid rgba(255,255,255,.4)}
+.taste svg{width:30px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.taste.gross{width:94px;height:94px;font-size:17px;background:var(--linie);color:#1b0716;border-color:#fff}
+.taste.gross svg{width:40px;height:28px}
+.taste.druck{transform:scale(.92);filter:brightness(1.25)}
+.taste.scharf{box-shadow:0 0 0 5px rgba(246,183,60,.85)}
+.taste.matt{opacity:.32}
+#tD{right:0;bottom:0}#tS{left:0;bottom:4px}#tL{right:6px;top:0}#tB{left:6px;top:8px}
+#pause{position:fixed;top:max(6px,var(--sat));right:calc(4px + var(--sar));width:60px;height:60px;display:flex;align-items:center;justify-content:center}
+#pause i{width:38px;height:38px;border-radius:50%;background:rgba(6,10,28,.7);border:1.5px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;gap:5px}
+#pause i::before,#pause i::after{content:"";width:4px;height:14px;background:#fff;border-radius:1px}
+
+/* Fernseh-Anzeige */
+#tafel{position:fixed;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-family:var(--schmal);pointer-events:none;width:min(94vw,400px)}
+#reiter{background:var(--orange);font-weight:700;font-size:14px;letter-spacing:.04em;padding:3px 0 2px;width:48%;text-align:center;white-space:nowrap}
+#zeile{display:grid;grid-template-columns:1fr 26px 104px 26px 1fr;align-items:center;background:#0a0b10;height:38px;width:100%;font-weight:700;font-variant-numeric:tabular-nums;border-bottom:2px solid var(--linie)}
+#zeile .nm{font-size:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;padding:0 6px;border-left:5px solid transparent;line-height:36px}
+#zeile .nm.r{border-left:0;border-right:5px solid transparent}
+#zeile .sz{color:var(--gold);font-size:19px;text-align:center}
+#pkt{display:flex;align-items:center;justify-content:center;gap:6px;font-size:21px;white-space:nowrap;background:#1a1c26;height:36px}
+#pkt b{flex:none;width:8px;height:9px;border-radius:50%;background:#fff;visibility:hidden}
+#pkt b.an{visibility:visible}
+#ruf{position:fixed;left:50%;transform:translate(-50%,-50%);text-align:center;font-family:var(--schmal);pointer-events:none;opacity:0;transition:opacity .18s;background:rgba(6,10,28,.8);padding:8px 22px 9px;border-radius:8px;width:max-content;max-width:92vw}
+#ruf.an{opacity:1}
+#ruf .a{font-size:clamp(28px,8vmin,46px);font-weight:700;line-height:1.05}
+#ruf .b{font-size:18px;font-weight:600;margin-top:3px}
+#tipp{position:fixed;left:50%;transform:translateX(-50%);max-width:min(88vw,430px);background:rgba(6,10,28,.88);padding:9px 14px;border-radius:10px;font-size:15px;line-height:1.35;text-align:center;pointer-events:none}
+#mess{position:fixed;left:calc(8px + var(--sal));top:max(8px,var(--sat));font:12px/1.35 ui-monospace,Menlo,monospace;color:#cfe;background:rgba(0,0,0,.6);padding:4px 7px;border-radius:5px;pointer-events:none;white-space:pre}
+
+/* Menüs */
+.scr{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:calc(var(--sat) + 10px) calc(var(--sar) + 14px) calc(var(--sab) + 14px) calc(var(--sal) + 14px);
+  background:linear-gradient(to bottom,rgba(6,10,28,.1) 0,rgba(6,10,28,.25) 35%,rgba(6,10,28,.93) 62%)}
+.scr.voll{background:rgba(6,10,28,.9);align-items:center}
+.feld{width:100%;max-width:440px;max-height:100%;padding:2px}
+#logo{position:absolute;left:0;right:0;top:calc(var(--sat) + 26px);text-align:center;font-family:var(--schmal);font-weight:800;font-size:clamp(44px,15vw,76px);letter-spacing:-.01em;line-height:.9;text-shadow:0 3px 22px #000a}
+#logo span{display:block;font-size:17px;font-weight:600;letter-spacing:0;margin-top:9px}
+h2{font-family:var(--schmal);font-size:30px;line-height:1.05;margin:0 0 14px;font-weight:800;text-wrap:balance}
+p{margin:0 0 12px;line-height:1.45;font-size:16px;color:#dbe1fa}
+.kn{display:flex;width:100%;min-height:60px;align-items:center;justify-content:center;border-radius:8px;font-weight:700;font-size:18px;padding:8px 14px;margin:0 0 10px;background:rgba(48,72,170,.5);text-align:center}
+.kn.haupt{background:var(--linie);color:#1b0716}
+.kn.flach{background:none;min-height:60px;margin:0;color:var(--leise);font-weight:600;font-size:16px}
+.kn:active{filter:brightness(1.2)}.kn:disabled{opacity:.4}
+.reihe{display:flex;gap:10px}.reihe>*{flex:1;min-width:0}
+label.t,.t{display:block;font-size:14px;color:var(--leise);margin:0 0 6px;font-weight:600}
+input[type=text]{width:100%;height:52px;border-radius:8px;border:1.5px solid #5a6db8;background:#0b1335;color:#fff;padding:0 14px;font-size:18px;font-weight:600}
+#code{font-family:var(--schmal);font-size:34px;height:66px;letter-spacing:.2em;text-align:center;text-transform:uppercase}
+.wahl{display:flex;border:1.5px solid #41539c;border-radius:8px;overflow:hidden;margin:0 0 14px}
+.wahl button{flex:1;min-height:52px;font-weight:600;font-size:15px;padding:4px 3px;color:#cdd6f8}
+.wahl button+button{border-left:1.5px solid #41539c}
+.wahl button.an{background:var(--weiss);color:#0a1238}
+.wahl.fest{opacity:.75}.wahl.fest button{cursor:default}
+.farben{display:flex;gap:4px;justify-content:space-between;margin:0 0 14px}
+.farben button{flex:1;min-width:0;padding:0;height:48px;display:flex;align-items:center;justify-content:center}
+.farben i{width:34px;height:34px;border-radius:50%;border:2px solid transparent;display:block}
+.farben .an i{box-shadow:0 0 0 3px #0a1238,0 0 0 6px #fff}
+#raum{font-family:var(--schmal);font-weight:800;font-size:54px;letter-spacing:.12em;line-height:1;text-align:center;margin:0 0 10px;color:#fff;-webkit-user-select:text;user-select:text}
+.sp{display:flex;align-items:center;gap:12px;height:50px;font-weight:700;font-size:18px;border-top:1px solid #33427f}
+.sp:last-child{border-bottom:1px solid #33427f}
+.sp i{width:22px;height:22px;border-radius:50%;flex:none}.sp small{margin-left:auto;color:var(--leise);font-weight:500;font-size:14px}
+#liste{margin-bottom:14px}
+.erg{font-family:var(--schmal);font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse;font-size:22px;font-weight:700;margin-bottom:14px}
+.erg td{padding:9px 4px;border-bottom:1px solid #33427f;text-align:center}.erg td:first-child{text-align:left}
+.stat{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;font-size:15px;margin-bottom:16px;text-align:center}
+.stat span:nth-child(3n+2){color:var(--leise)}
+dl{margin:0 0 14px}dt{font-weight:700;font-size:16px}dd{margin:0 0 10px;color:#cdd6f8;font-size:15px;line-height:1.4}
+#protokoll{font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;background:#0b1335;border-radius:8px;padding:10px;max-height:180px;margin-bottom:12px;color:#cfe}
+#fehler{position:fixed;left:50%;top:calc(var(--sat) + 74px);transform:translateX(-50%);background:#fff;color:#3a0713;font-weight:600;font-size:16px;line-height:1.35;border-radius:9px;padding:11px 16px;width:max-content;max-width:88vw;text-align:center;z-index:9;box-shadow:0 6px 30px #000a}
+#lade{position:fixed;inset:0;background:var(--nacht);display:flex;align-items:center;justify-content:center;font-family:var(--schmal);font-size:24px;font-weight:700;z-index:20;text-align:center;padding:24px}
+@media (orientation:landscape) and (max-height:560px){
+  .scr{align-items:center;background:rgba(6,10,28,.55)}.scr.voll{background:rgba(6,10,28,.92)}
+  .feld{max-width:760px}
+  .zwei{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;align-items:start}
+  #sMenu{justify-content:flex-end}#sMenu .feld{max-width:350px}
+  #logo{right:auto;left:calc(var(--sal) + 24px);top:auto;bottom:calc(var(--sab) + 40px);text-align:left;font-size:62px}
+  #zeile{height:34px;grid-template-columns:1fr 24px 106px 24px 1fr}#pkt{height:32px}#tafel{width:350px}#zeile .nm{line-height:32px}
+  .kn{min-height:60px}h2{font-size:26px;margin-bottom:10px}
+}
+@media (orientation:landscape) and (max-width:740px){#tafel{width:270px}#zeile{grid-template-columns:1fr 20px 86px 20px 1fr}#pkt{font-size:17px}#zeile .nm{font-size:14px}}
+@media (orientation:landscape) and (max-width:740px){#tasten{transform:scale(.84);transform-origin:right bottom}.links #tasten{transform-origin:left bottom}}
+@media (max-width:350px){#tasten{transform:scale(.86);transform-origin:right bottom}.links #tasten{transform-origin:left bottom}#stick{width:104px;height:104px;margin:-52px 0 0 -52px}#knauf{left:24px;top:24px}}
+@media (prefers-reduced-motion:reduce){#ruf{transition:none}}
+</style>
+</head>
+<body>
+<div id="touch"></div>
+<div id="spiel" class="weg">
+  <div id="stick"><div id="knauf"></div></div>
+  <div id="tasten">
+    <div class="taste" id="tB" role="button" aria-label="Boast"><svg viewBox="0 0 30 22"><path d="M5 20 26 12 13 3M19 2l-6 1 2 5"/></svg>Boast</div>
+    <div class="taste" id="tL" role="button" aria-label="Lob"><svg viewBox="0 0 30 22"><path d="M3 20C7 2 21 0 26 15M27 9l-1 6-6-2"/></svg>Lob</div>
+    <div class="taste" id="tS" role="button" aria-label="Stopp"><svg viewBox="0 0 30 22"><path d="M4 4h22M15 20V10M10 14l5-5 5 5"/></svg>Stopp</div>
+    <div class="taste gross" id="tD" role="button" aria-label="Drive"><svg viewBox="0 0 30 22"><path d="M15 21V3M8 9l7-7 7 7"/></svg>Drive</div>
+  </div>
+  <button id="pause" aria-label="Pause"><i></i></button>
+  <div id="tafel">
+    <div id="reiter" class="weg"></div>
+    <div id="zeile"><div class="nm" id="n0"></div><div class="sz" id="g0">0</div>
+      <div id="pkt"><b id="a0"></b><span id="p">0 - 0</span><b id="a1"></b></div>
+      <div class="sz" id="g1">0</div><div class="nm r" id="n1"></div></div>
+  </div>
+  <div id="ruf"><div class="a"></div><div class="b"></div></div>
+  <div id="tipp" class="weg"></div>
+</div>
+<div id="mess" class="weg"></div>
+
+<div class="scr weg" id="sMenu"><div id="logo">Glaskasten<span>Squash für zwei Handys</span></div>
+  <div class="feld">
+    <button class="kn haupt" data-zu="sSolo">Gegen Computer</button>
+    <button class="kn" data-zu="sMulti">Mehrspieler</button>
+    <div class="reihe"><button class="kn flach" data-zu="sHilfe">So geht’s</button><button class="kn flach" data-zu="sOpt">Einstellungen</button></div>
+  </div></div>
+
+<div class="scr voll weg" id="sSolo"><div class="feld scroll"><h2>Gegen Computer</h2><div class="zwei">
+  <div><div class="t">Gegner</div><div class="wahl" data-opt="lv"></div><div class="t">Tempo</div><div class="wahl" data-opt="tempo"></div></div>
+  <div><div class="t">Sätze</div><div class="wahl" data-opt="best"></div><div class="t">Court</div><div class="wahl" data-opt="court"></div></div></div>
+  <button class="kn haupt" id="bSolo">Spielen</button><button class="kn flach" data-zu="sMenu">Zurück</button></div></div>
+
+<div class="scr voll weg" id="sMulti"><div class="feld scroll"><h2>Mehrspieler</h2><div class="zwei">
+  <div><label class="t" for="name">Dein Name</label><input type="text" id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-bottom:14px">
+  <div class="t">Trikot</div><div class="farben" id="farben"></div></div>
+  <div><button class="kn haupt" id="bHost">Raum öffnen</button>
+  <label class="t" for="code">Oder Raumcode eingeben</label><input type="text" id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" style="margin-bottom:10px">
+  <button class="kn" id="bJoin">Beitreten</button></div></div>
+  <button class="kn flach" data-zu="sMenu">Zurück</button></div></div>
+
+<div class="scr voll weg" id="sLobby"><div class="feld scroll"><div class="zwei">
+  <div><div class="t" style="text-align:center">Raumcode</div><div id="raum"></div><button class="kn" id="bTeil">Link teilen</button><div id="liste"></div></div>
+  <div><div class="t">Sätze</div><div class="wahl" data-opt="best"></div><div class="t">Tempo</div><div class="wahl" data-opt="tempo"></div><div class="t">Court</div><div class="wahl" data-opt="court"></div></div></div>
+  <button class="kn haupt" id="bStart">Spiel starten</button><p id="warte" class="weg" style="text-align:center">Der Gastgeber startet das Spiel.</p>
+  <button class="kn flach" id="bRaus">Raum verlassen</button></div></div>
+
+<div class="scr voll weg" id="sHilfe"><div class="feld scroll"><h2>So geht’s</h2><div class="zwei"><dl>
+  <dt>Laufen</dt><dd>Daumen links auflegen und ziehen. Der Ring am Boden zeigt, wo du den Ball gut triffst.</dd>
+  <dt>Schlagen</dt><dd>Taste drücken, sobald der Gegner geschlagen hat. Deine Figur holt aus und trifft von selbst. Je früher du drückst, desto genauer wird der Schlag.</dd>
+  <dt>Zielen</dt><dd>Nach dem Drücken lenkt der Stick den Ball: links oder rechts, nach vorn kurz, nach hinten lang.</dd>
+  <dt>Hechten</dt><dd>Ist der Ball knapp zu weit weg, hechtet deine Figur. Danach liegst du kurz am Boden.</dd></dl><dl>
+  <dt>Drive</dt><dd>Hart und lang in die hintere Ecke.</dd><dt>Stopp</dt><dd>Weich, knapp über das Blech.</dd>
+  <dt>Lob</dt><dd>Hoch über den Gegner. Verschafft dir Zeit.</dd><dt>Boast</dt><dd>Über die Seitenwand nach vorn.</dd>
+  <dt>Punkte</dt><dd>Der Ball muss die Stirnwand zwischen Blech und Auslinie treffen und darf nur einmal aufspringen. Jeder Ballwechsel zählt, ein Satz geht bis 11 mit zwei Punkten Vorsprung.</dd></dl></div>
+  <button class="kn flach" data-zu="zurueck">Zurück</button></div></div>
+
+<div class="scr voll weg" id="sOpt"><div class="feld scroll"><h2>Einstellungen</h2><div class="zwei">
+  <div><div class="t">Ton</div><div class="wahl" data-opt="ton"></div><div class="t">Punktansage</div><div class="wahl" data-opt="ansage"></div><div class="t">Laufhilfe (Ring am Boden)</div><div class="wahl" data-opt="hilfe"></div></div>
+  <div><div class="t">Schlagtasten</div><div class="wahl" data-opt="seite"></div><div class="t">Bildrate anzeigen</div><div class="wahl" data-opt="fps"></div>
+  <div class="t">Ruckel-Protokoll</div><div id="protokoll" class="scroll"></div></div></div>
+  <button class="kn flach" data-zu="zurueck">Zurück</button></div></div>
+
+<div class="scr voll weg" id="sPause"><div class="feld"><h2 id="pTitel">Pause</h2><p id="pText"></p><button class="kn haupt" id="bWeiter">Weiter</button><button class="kn" data-zu="sHilfe">So geht’s</button><button class="kn" data-zu="sOpt">Einstellungen</button><button class="kn flach" id="bEnde">Spiel verlassen</button></div></div>
+
+<div class="scr voll weg" id="sErg"><div class="feld scroll"><h2 id="eTitel"></h2><table class="erg" id="eTab"></table><div class="stat" id="eStat"></div>
+  <button class="kn haupt" id="bNochmal">Revanche</button><p id="eWarte" class="weg" style="text-align:center">Der Gastgeber entscheidet, wie es weitergeht.</p><button class="kn flach" id="bZurueck">Zum Menü</button></div></div>
+
+<div id="fehler" class="weg" role="alert"></div>
+<div id="lade">Court wird aufgebaut …</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<script>
+'use strict';
+/* ===== Grundwerte ===== */
+const VERSION = 1;                 // bei jeder Lieferung erhöhen, auch in version.json
+const PROTO = 1;                   // erhöhen, sobald sich Nachrichten ändern
+const PREFIX = 'glaskasten-v1-';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const glatt = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const gauss = () => { let s = 0; for (let i = 0; i < 6; i++) s += Math.random(); return (s - 3) / .707; };
+const zahl = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v)) ? clamp(v, a, b) : d;
+
+/* Court in Metern. Stirnwand z=0, Rückwand z=L, x von -W bis W */
+const W = 3.2, L = 9.75, AUS = 4.57, AUFS = 1.78, BLECH = .43, KURZ = 5.49, BOX = 1.6, AUSH = 2.13;
+const HZ = 240, H = 1 / HZ, BR = .035;
+const seitAus = z => AUS + (AUSH - AUS) * z / L;
+
+/* ===== Einstellungen ===== */
+const FARBEN = ['#f4f6ff', '#ff8fce', '#ffd23f', '#38d39f', '#4aa8ff', '#ff6b3d', '#b388ff', '#23262e'];
+const OPT = {
+  lv: [['Leicht', 0], ['Mittel', 1], ['Schwer', 2], ['Profi', 3]],
+  tempo: [['Gemütlich', .74], ['Normal', .87], ['Schnell', 1]],
+  best: [['1 Satz', 1], ['Best of 3', 3], ['Best of 5', 5]],
+  court: [['Blau-Pink', 0], ['Blau-Rot', 1], ['Grün-Gelb', 2]],
+  ton: [['An', 1], ['Aus', 0]], ansage: [['An', 1], ['Aus', 0]], hilfe: [['An', 1], ['Aus', 0]],
+  seite: [['Rechts', 0], ['Links', 1]], fps: [['An', 1], ['Aus', 0]]
+};
+const S = { lv: 1, tempo: .87, best: 3, court: 0, ton: 1, ansage: 1, hilfe: 1, seite: 0, fps: 0, name: '', farbe: 1, gespielt: 0 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('glaskasten') || '{}')); } catch (e) { }
+for (const k in OPT) if (!OPT[k].some(o => o[1] === S[k])) S[k] = OPT[k][k === 'lv' || k === 'tempo' || k === 'best' ? 1 : 0][1];
+if (!FARBEN[S.farbe]) S.farbe = 1;
+const sichern = () => { try { localStorage.setItem('glaskasten', JSON.stringify(S)); } catch (e) { } };
+const sauber = n => String(n == null ? '' : n).replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 12);
+
+/* ===== Ballphysik: feste Schritte, auf allen Handys gleich ===== */
+const DRAG = .013, EW = .74, ES = .74, ER = .62, EB = .62, TW = .94, TB = .82;
+const B = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+function schritt() {               // ein Schritt, liefert Ereignis: 0 nichts, 1 Stirnwand, 2 Seite, 3 Rückwand, 4 Boden
+  const sp = Math.sqrt(B.vx * B.vx + B.vy * B.vy + B.vz * B.vz), k = DRAG * sp * H;
+  B.vx -= k * B.vx; B.vy -= k * B.vy + 9.81 * H; B.vz -= k * B.vz;
+  B.x += B.vx * H; B.y += B.vy * H; B.z += B.vz * H;
+  let e = 0;
+  if (B.z < BR && B.vz < 0) { B.z = 2 * BR - B.z; B.vz *= -EW; B.vx *= TW; B.vy *= TW; e = 1; }
+  else if (B.z > L - BR && B.vz > 0) { B.z = 2 * (L - BR) - B.z; B.vz *= -ER; B.vx *= TW; B.vy *= TW; e = 3; }
+  if (B.x < BR - W && B.vx < 0) { B.x = 2 * (BR - W) - B.x; B.vx *= -ES; B.vz *= TW; B.vy *= TW; e = e || 2; }
+  else if (B.x > W - BR && B.vx > 0) { B.x = 2 * (W - BR) - B.x; B.vx *= -ES; B.vz *= TW; B.vy *= TW; e = e || 2; }
+  if (B.y < BR && B.vy < 0) {
+    B.y = 2 * BR - B.y; const u = -B.vy; B.vx *= TB; B.vz *= TB;
+    if (u > .45) { B.vy = u * EB; e = 4; } else { B.vy = 0; B.y = BR; B.vx *= .995; B.vz *= .995; }
+  }
+  return e;
+}
+const setB = (p, v) => { B.x = p[0]; B.y = p[1]; B.z = p[2]; B.vx = v[0]; B.vy = v[1]; B.vz = v[2]; };
+
+/* komplette Flugbahn eines Schlags samt Urteil */
+const NMAX = HZ * 5;
+function macheBall(h) {
+  const P = new Float32Array(3 * (NMAX + 1)), ev = [];
+  setB(h.p, h.v); P[0] = B.x; P[1] = B.y; P[2] = B.z;
+  let vorn = -1, boden = 0, b1 = -1, b2 = -1, tot = null;
+  const gegner = 1 - h.who;
+  for (let i = 1; i <= NMAX; i++) {
+    const svx = B.vx, svy = B.vy, svz = B.vz, e = schritt();
+    P[3 * i] = B.x; P[3 * i + 1] = B.y; P[3 * i + 2] = B.z;
+    if (!e) continue;
+    let k = e, aus = 0;
+    if (e === 1) { if (B.y < BLECH) k = 5; else if (B.y > AUS) aus = 1; }
+    if (e === 2 && B.y > seitAus(B.z)) aus = 1;
+    if (e === 3 && B.y > AUSH) aus = 1;
+    ev.push({ i, k, x: B.x, y: B.y, z: B.z, s: Math.sqrt(svx * svx + svy * svy + svz * svz) });
+    if (tot) continue;
+    if (aus) tot = { i, los: h.who, why: 'Aus' };
+    else if (k === 5 && vorn < 0) tot = { i, los: h.who, why: 'Blech' };
+    else if (k === 1 && vorn < 0) { vorn = i; if (h.srv && B.y < AUFS) tot = { i, los: h.who, why: 'Aufschlag zu tief' }; }
+    else if (k === 4) {
+      if (vorn < 0) tot = { i, los: h.who, why: 'Stirnwand nicht erreicht' };
+      else if (++boden === 1) { b1 = i; if (h.srv && (B.z < KURZ || B.x * h.srv > 0)) tot = { i, los: h.who, why: 'Aufschlag im falschen Feld' }; }
+      else { b2 = i; tot = { i, los: gegner, why: 'Zweimal aufgesprungen' }; }
+    }
+  }
+  if (!tot) tot = { i: NMAX, los: gegner, why: '' };
+  return { n: h.n, who: h.who, dran: gegner, t0: h.t, P, ev, vorn, b1, b2, tot, k: h.k, srv: h.srv, ei: 0, v: h.v };
+}
+
+/* ===== Schläge berechnen ===== */
+const F = { fx: 0, fy: 0, gx: 0, gz: 0, vorn: false, boden: false, aus: false };
+function flug(p, v, nurVorn) {
+  setB(p, v); F.vorn = F.boden = F.aus = false; let a = 1, c = 0, h = 0;   // a, c: Seitenwände auffalten, damit die Zielsuche nicht über Bande läuft
+  for (let i = 0; i < HZ * 3; i++) {
+    const e = schritt();
+    if (e === 1 && !F.vorn) { F.vorn = true; F.fx = B.x; F.fy = B.y; if (nurVorn) return; }
+    else if (e === 2) { c += 2 * a * Math.sign(B.x) * W; a = -a; if (B.y > seitAus(B.z)) F.aus = true; }
+    else if (e === 3) { if (B.y > AUSH) F.aus = true; if (F.vorn) h = 1; }
+    else if (e === 4) { F.boden = F.vorn; F.gx = a * B.x + c; F.gz = h ? 2 * L - B.z : B.z; return; }
+  }
+}
+const richtung = (p, ax, ay, sp) => { const x = ax - p[0], y = ay - p[1], z = -p[2], l = sp / Math.sqrt(x * x + y * y + z * z); return [x * l, y * l, z * l]; };
+function zielWand(p, sp, tx, ty, band) {     // trifft (tx,ty) auf der Stirnwand, auf Wunsch über die Seitenwand band
+  let ax = band ? 2 * band * W - tx : tx, ay = ty + .3;
+  for (let i = 0; i < 6; i++) {
+    flug(p, richtung(p, ax, ay, sp), true);
+    if (!F.vorn) { ay += 1.1; continue; }
+    ax += (band ? -1 : 1) * (tx - F.fx); ay += (ty - F.fy);
+  }
+  return [ax, ay];
+}
+/* k: D Drive, S Stopp, L Lob, B Boast. sd: Zielseite, tf: -1 kurz bis 1 lang, q: Genauigkeit 0 bis 1 */
+function schlag(p, k, sd, tf, q, kraft, srv) {
+  let sp, A, tx, ty; const d = p[2];
+  if (k === 'B' && !srv) {
+    const b = sd; sp = clamp(15 + d * .8, 15, 22) * kraft;
+    A = zielWand(p, sp, -b * lerp(2.3, 1.2, clamp((3.5 - d) / 3, 0, 1)), .78, b);
+  } else if (k === 'S' && !srv) {
+    sp = clamp(5.6 + d * 1.12, 6.8, 15); tx = clamp(lerp(p[0], sd * 2.95, .93), -2.95, 2.95);
+    A = zielWand(p, sp, tx, .64, 0);
+  } else {
+    const lob = k === 'L'; let bx, bz, mn, mx;
+    if (srv) { bx = sd * 2.65; bz = lob ? 8.2 : 7.6; sp = lob ? 13.2 : 16; mn = 2.1; mx = 4.25; }
+    else if (lob) { bx = sd * 2.6; bz = 8.1 + tf * .5; sp = 12.4 + d * .28; mn = 2; mx = 4.2; }
+    else { bx = sd * 2.82; bz = tf < 0 ? lerp(7.2, 4.3, -tf) : lerp(7.2, 8.3, tf); sp = (Math.min(25, 14 + d * 2.8) + (tf < 0 ? -tf * 3 : 0)) * kraft; mn = .6; mx = 3.6; }
+    tx = lerp(p[0], bx, d / (d + bz * 1.15)); ty = lob ? 3.6 : srv ? 2.7 : 1.4;
+    let lo = mn, hi = mx; const g = .85 * d / (d + bz);
+    for (let i = 0; i < 11; i++) {
+      A = zielWand(p, sp, tx, ty, 0); flug(p, richtung(p, A[0], A[1], sp), false);
+      if (F.boden) tx = clamp(tx + (bx - F.gx) * g, -2.95, 2.95);
+      if (i < 2 && Math.abs(bx - F.gx) > 1) continue;
+      if (!F.boden || F.gz > bz || F.aus) hi = ty; else lo = ty;
+      ty = (lo + hi) / 2;
+    }
+    A = zielWand(p, sp, tx, ty, 0);
+  }
+  const f = 1 - q; let v = richtung(p, A[0] + gauss() * f * .9, A[1] + gauss() * f * .72, sp * (1 + gauss() * f * .05));
+  if (srv) { flug(p, v, false); if (F.aus || !F.boden || F.gz < KURZ + .3 || F.gx * sd < .2 || F.fy < AUFS + .1 || F.fy > AUS - .1) v = richtung(p, A[0], A[1], sp); }
+  return v;
+}
+
+/* ===== Spielzustand ===== */
+const NIVEAU = [
+  { name: 'Ole', sp: 2.9, ac: 11, re: .42, q: .74, kraft: .8, mut: .2 },
+  { name: 'Mira', sp: 3.3, ac: 14, re: .33, q: .81, kraft: .88, mut: .45 },
+  { name: 'Tarek', sp: 3.7, ac: 18, re: .25, q: .87, kraft: .96, mut: .75 },
+  { name: 'Kiran', sp: 4.15, ac: 22, re: .19, q: .91, kraft: 1.04, mut: 1 }];
+const TEMPO_MAX = 5.3, REICH = 1.35;
+function neuSpieler(id) {
+  return { id, name: '', farbe: '#fff', art: 'bot', lv: 2, x: id ? 1 : -1, z: 6, vx: 0, vz: 0, yaw: 0, ix: 0, iz: 0, zx: 0, zz: 0, arm: null, armT: 0, plan: null, sw: null, dv: null, ziel: null, wurf: null, ai: null, netz: null, phi: 0, bk: 0, jubel: 0, a: {} };
+}
+const G = {
+  t: 0, an: false, demo: true, modus: 'demo', ich: 0, tempo: 1, best: 3, court: 0, halt: '', pause: false,
+  ph: 'serve', pt: 0, srv: 0, side: 1, sc: [0, 0], gm: [0, 0], hist: [], r: 0, n: 0, win: 0, why: '', stat: null,
+  ball: null, pl: [neuSpieler(0), neuSpieler(1)], vis: [0, 0, 0], bp: [0, -5, 0]
+};
+const neuStat = () => ({ lang: 0, ges: 0, bw: 0, win: [0, 0], fehl: [0, 0], hecht: [0, 0] });
+
+/* Ballposition zur Zeit t */
+function ballBei(b, t, o) {
+  const f = clamp((t - b.t0) * HZ, 0, NMAX - 1), i = f | 0, u = f - i, P = b.P, j = 3 * i;
+  o[0] = lerp(P[j], P[j + 3], u); o[1] = lerp(P[j + 1], P[j + 4], u); o[2] = lerp(P[j + 2], P[j + 5], u); return o;
+}
+const spielbar = pl => G.ph === 'rally' && G.ball && G.ball.dran === pl.id && (G.t - G.ball.t0) * HZ < G.ball.tot.i;
+const hoeheStrafe = y => y < .25 ? (.25 - y) * 2.2 : y > 1.35 ? (y - 1.35) * .8 : 0;
+function stand(px, pz, x) {        // wo steht man für diesen Ball, und Vorhand oder Rückhand
+  let s = px - x; s = px > 2.1 ? 1 : px < -2.1 ? -1 : Math.abs(s) < .3 ? (px >= 0 ? 1 : -1) : Math.sign(s);
+  return [clamp(px - s * .82, -2.85, 2.85), clamp(pz + .12, .5, 9.3), s];
+}
+/* bester Treffpunkt für jemanden, der noch läuft */
+function abfangen(pl, sp) {
+  const b = G.ball; if (!b || b.vorn < 0) return null;
+  const jetzt = Math.max(0, (G.t - b.t0) * HZ), ende = b.b2 > 0 ? b.b2 - 4 : b.tot.i - 4;
+  let best = null, bc = 1e9, not = null, nc = -1e9;
+  for (let i = Math.max(b.vorn + 6, Math.ceil(jetzt)); i <= ende; i += 4) {
+    const x = b.P[3 * i], y = b.P[3 * i + 1], z = b.P[3 * i + 2]; if (y > 2.3) continue;
+    const s = stand(x, z, pl.x), weg = Math.hypot(s[0] - pl.x, s[1] - pl.z), zeit = (i - jetzt) * H, rest = zeit - Math.max(0, weg - .2) / sp - .16;
+    if (rest >= 0) { const c = hoeheStrafe(y) + zeit * .3 + (rest < .1 ? .2 : 0); if (c < bc) { bc = c; best = { i, x, y, z, s, rest }; } }
+    else if (rest > nc) { nc = rest; not = { i, x, y, z, s, rest }; }
+  }
+  return best || not;
+}
+/* Treffpunkt, wenn schon ausgeholt wurde */
+function planen(pl) {
+  const b = G.ball; if (b.vorn < 0) return null;
+  const jetzt = (G.t - b.t0) * HZ, ende = b.tot.i - 2; let best = null, bc = 1e9, hecht = null, hc = 1e9;
+  for (let i = Math.max(b.vorn + 4, Math.ceil(jetzt)); i <= ende; i += (i - jetzt < 24 ? 2 : 4)) {
+    const x = b.P[3 * i], y = b.P[3 * i + 1], z = b.P[3 * i + 2]; if (y > 2.35) continue;
+    const d = Math.hypot(x - pl.x, z - pl.z), zeit = (i - jetzt) * H, fehlt = Math.max(0, d - .85), gleit = Math.min(1.25, zeit * 3.4);
+    if (fehlt <= gleit + (REICH - .85)) { const c = fehlt * .55 + hoeheStrafe(y) + zeit * .4; if (c < bc) { bc = c; best = { i, x, y, z, t: b.t0 + i * H, n: b.n }; } }
+    else if (zeit > .14 && zeit < .42 && y < 1.1 && fehlt < 1.75) { const c = fehlt + Math.abs(zeit - .3); if (c < hc) { hc = c; hecht = { i, x, y, z, t: b.t0 + i * H, n: b.n }; } }
+  }
+  if (best) return best;
+  if (hecht && (ende - jetzt) * H < .5) { hecht.hecht = true; return hecht; }
+  return null;
+}
+
+/* Taste gedrückt */
+function druck(pl, k) {
+  if (G.ph === 'serve') { if (G.srv === pl.id && !pl.ziel && !pl.wurf && G.t > G.pt + .4) aufschlag(pl, k === 'L' ? 'L' : 'D'); return; }
+  if (!spielbar(pl) || pl.dv || (pl.plan && pl.plan.t - G.t < .06)) return;
+  if (!pl.arm) pl.armT = G.t; pl.arm = k;
+}
+function aufschlag(pl, k) {
+  const p = [pl.x - G.side * .55, 1.05, pl.z - .45];
+  pl.wurf = { t: G.t, tc: G.t + .46, k, p }; pl.sw = { s: p[0] > pl.x ? 1 : -1, tc: pl.wurf.tc, p, d: [-G.side * .4, -1] };
+}
+function zielSeite(pl, px) { const a = pl.zx; if (Math.abs(a) > .28) return Math.sign(a); return Math.abs(px) > .35 ? Math.sign(px) : (px >= 0 ? 1 : -1); }
+function treffen(pl) {
+  const c = pl.plan, b = G.ball, d = Math.hypot(c.x - pl.x, c.z - pl.z), k = pl.arm, L0 = NIVEAU[pl.lv], bot = pl.art === 'bot';
+  pl.plan = null; pl.arm = null;
+  if (!c.hecht && d > 1.75) { pl.sw = null; return; }
+  let q = bot ? L0.q : .95, vor = c.t - pl.armT;
+  if (d > 1.05) q -= Math.min(.22, (d - 1.05) * .45);
+  if (!bot && vor < .3) q -= (.3 - vor) * .8;
+  if (c.y < .16 || c.y > 1.9) q -= .1;
+  if (c.hecht) q -= .22;
+  q -= bot ? Math.min(.3, b.n * .009) : Math.min(.2, b.n * .006);   // lange Ballwechsel machen müde
+  const p = [clamp(c.x, -3.1, 3.1), Math.max(.06, c.y), clamp(c.z, .25, 9.65)];
+  let sd = zielSeite(pl, p[0]); if (k === 'B') sd = Math.abs(pl.zx) > .28 ? Math.sign(pl.zx) : (Math.sign(p[0]) || 1);
+  const v = schlag(p, k, sd, clamp(pl.zz, -1, 1), clamp(q, .3, .97), bot ? L0.kraft : 1, 0);
+  const h = { r: G.r, n: b.n + 1, who: pl.id, t: c.t, p, v, k, srv: 0, dv: c.hecht ? 1 : 0 };
+  nimmSchlag(h); if (G.modus !== 'demo') netzSenden({ a: 'hit', h });
+}
+function nimmSchlag(h) {
+  marke('Schlag');
+  const alt = G.bp.slice(), hatte = !!G.ball || h.srv; G.ball = macheBall(h); G.n = h.n;
+  const pl = G.pl[h.who]; pl.arm = null; pl.plan = null; pl.wurf = null;
+  pl.sw = { s: h.p[0] >= pl.x ? 1 : -1, tc: h.t, p: h.p, d: norm2(h.v[0], h.v[2]), hit: 1 };
+  ballBei(G.ball, G.t, G.bp); for (let i = 0; i < 3; i++) G.vis[i] = hatte && !h.srv ? alt[i] - G.bp[i] : 0;
+  if (G.ph === 'serve') { G.ph = 'rally'; hinweis(''); }
+  if (G.stat && h.dv) G.stat.hecht[h.who]++;
+  klang('schlag', clamp(Math.hypot(h.v[0], h.v[1], h.v[2]) / 26, .35, 1), h.p[0]);
+  G.tipp = null; if (!G.demo && G.ball.dran === G.ich) G.tipp = abfangen(G.pl[G.ich], 5);
+}
+const norm2 = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
+
+/* ===== Figuren bewegen ===== */
+function bewege(pl, dt) {
+  if (pl.art === 'netz') return folgeNetz(pl, dt);
+  if (pl.art === 'bot') denke(pl);
+  if (pl.wurf && G.t >= pl.wurf.tc) {
+    const w = pl.wurf, v = schlag(w.p, w.k, -G.side, 0, pl.art === 'bot' ? NIVEAU[pl.lv].q : .93, pl.art === 'bot' ? Math.min(1, NIVEAU[pl.lv].kraft + .05) : 1, 1);
+    const h = { r: G.r, n: 1, who: pl.id, t: w.tc, p: w.p, v, k: w.k, srv: G.side, dv: 0 }; nimmSchlag(h); if (G.modus !== 'demo') netzSenden({ a: 'hit', h });
+  }
+  if (pl.dv) {                      // Hechtsprung
+    const d = pl.dv, f = G.t - d.t0, dauer = d.tc - d.t0;
+    if (f < dauer) { const u = clamp(f / dauer, 0, 1); pl.vx = d.dx * d.weg / dauer; pl.vz = d.dz * d.weg / dauer; pl.x = d.x + d.dx * d.weg * u; pl.z = d.z + d.dz * d.weg * u; }
+    else { const u = Math.exp(-(f - dauer) * 6); pl.vx = d.dx * 3.4 * u; pl.vz = d.dz * 3.4 * u; pl.x += pl.vx * dt; pl.z += pl.vz * dt; }
+    if (pl.plan && G.t >= pl.plan.t) treffen(pl);
+    if (f > dauer + .8) pl.dv = null;
+    grenzen(pl); return;
+  }
+  let wx = 0, wz = 0, max = pl.art === 'bot' ? NIVEAU[pl.lv].sp : TEMPO_MAX;
+  if (pl.arm && !spielbar(pl)) { pl.arm = null; pl.plan = null; pl.sw = null; }
+  if (pl.arm) {
+    if (!pl.plan || pl.plan.n !== G.ball.n || pl.plan.t - G.t > .16) {
+      const c = planen(pl);
+      if (c && c.hecht) {
+        const d = norm2(c.x - pl.x, c.z - pl.z), w = Math.max(.1, Math.hypot(c.x - pl.x, c.z - pl.z) - 1.15);
+        pl.dv = { t0: G.t, tc: c.t, x: pl.x, z: pl.z, dx: d[0], dz: d[1], weg: w }; pl.plan = c;
+        pl.sw = { s: c.x >= pl.x ? 1 : -1, tc: c.t, p: [c.x, c.y, c.z], d: [0, -1] }; klang('quietsch', .7, pl.x); return;
+      }
+      pl.plan = c;
+    }
+    if (pl.plan) {
+      const c = pl.plan, s = stand(c.x, c.z, pl.x), rest = Math.max(.05, c.t - G.t - .03);
+      pl.sw = { s: s[2], tc: c.t, p: [c.x, c.y, c.z], d: [0, -1] };
+      wx = (s[0] - pl.x) / rest; wz = (s[1] - pl.z) / rest; const l = Math.hypot(wx, wz), m = max * 1.03; if (l > m) { wx *= m / l; wz *= m / l; }
+      if (G.t >= c.t) { treffen(pl); wx = pl.vx; wz = pl.vz; }
+    } else { wx = pl.ix * max; wz = pl.iz * max; }
+  } else if (G.ph === 'serve' && pl.ziel) {
+    const dx = pl.ziel[0] - pl.x, dz = pl.ziel[1] - pl.z, l = Math.hypot(dx, dz);
+    if (l < .12) pl.ziel = null; else { const m = Math.min(3.6, l * 5 + .4); wx = dx / l * m; wz = dz / l * m; }
+  } else if (G.ph === 'serve' && G.srv === pl.id) { wx = wz = 0; }
+  else if (G.ph === 'pause' || G.ph === 'ende') { wx = wz = 0; }
+  else { const bremse = pl.sw && pl.sw.hit && G.t - pl.sw.tc < (pl.art === 'bot' ? .3 : .16) ? .2 : G.ph === 'punkt' ? .55 : 1; wx = pl.ix * max * bremse; wz = pl.iz * max * bremse; }
+  // wer nicht dran ist, macht Platz
+  if (G.ph === 'rally' && G.ball && G.ball.who === pl.id) {
+    const o = G.pl[1 - pl.id], dx = pl.x - o.x, dz = pl.z - o.z, d = Math.hypot(dx, dz) || .01;
+    if (d < 1) { const f = (1 - d) * 7; wx += dx / d * f; wz += dz / d * f; }
+  }
+  const ax = wx - pl.vx, az = wz - pl.vz, al = Math.hypot(ax, az), am = (pl.art === 'bot' ? NIVEAU[pl.lv].ac : 30) * dt;
+  if (al > am) { pl.vx += ax / al * am; pl.vz += az / al * am; } else { pl.vx = wx; pl.vz = wz; }
+  if (al > 6.5 && G.t - (pl.qt || 0) > .7) { pl.qt = G.t; klang('quietsch', .35 + Math.random() * .3, pl.x); }
+  pl.x += pl.vx * dt; pl.z += pl.vz * dt; grenzen(pl);
+}
+function grenzen(pl) {
+  if (Math.abs(pl.x) > 2.92) { pl.x = clamp(pl.x, -2.92, 2.92); pl.vx = 0; }
+  if (pl.z < .4 || pl.z > 9.42) { pl.z = clamp(pl.z, .4, 9.42); pl.vz = 0; }
+}
+
+/* ===== Computergegner ===== */
+function denke(pl) {
+  const L0 = NIVEAU[pl.lv], b = G.ball, o = G.pl[1 - pl.id]; pl.ix = pl.iz = 0;
+  if (G.ph === 'serve') {
+    if (G.srv === pl.id && !pl.ziel && !pl.wurf && !o.ziel && G.t > G.pt + (G.demo ? .7 : 1.5)) aufschlag(pl, Math.random() < .4 ? 'L' : 'D');
+    return;
+  }
+  if (G.ph !== 'rally' || !b) return;
+  if (b.dran === pl.id) {
+    if (!pl.ai || pl.ai.n !== b.n || pl.ai.r !== G.r) pl.ai = { n: b.n, r: G.r, ab: b.t0 + L0.re * (.8 + Math.random() * .4), plan: null };
+    const a = pl.ai; if (G.t < a.ab) return laufe(pl, 0, 5.6, .5);
+    if (!a.plan || (G.t - a.pt > .25 && !pl.arm)) { a.plan = abfangen(pl, L0.sp); a.pt = G.t; }
+    const c = a.plan; if (!c) return;
+    laufe(pl, c.s[0], c.s[1], 1);
+    if (!pl.arm && b.t0 + c.i * H - G.t < .45) { waehle(pl, c, o, L0); }
+  } else laufe(pl, clamp(G.bp[0] * .18, -.6, .6), 5.7, .85);
+}
+function laufe(pl, x, z, f) { const dx = x - pl.x, dz = z - pl.z, l = Math.hypot(dx, dz); if (l < .06) return; const m = Math.min(f, l * 2.4); pl.ix = dx / l * m; pl.iz = dz / l * m; }
+function waehle(pl, c, o, L0) {
+  const r = Math.random(), eng = c.rest < .05, vorn = c.z < 4.2; let k = 'D', sd = Math.sign(c.x) || 1, tf = Math.random() * .5;
+  const weg = o.x > 0 ? -1 : 1;
+  if (eng) k = c.z > 7 && Math.abs(c.x) > 1.8 && r < .45 ? 'B' : r < .7 ? 'L' : 'D';
+  else if (vorn) { if (o.z > 5 && r < .3 + L0.mut * .35) { k = 'S'; if (o.x * sd > .4 && Math.random() < L0.mut) sd = -sd; } else if (r < .85) { k = 'D'; sd = weg; tf = .4; } else k = 'L'; }
+  else if (r < L0.mut * (o.z > 6 ? .5 : .2)) { k = 'S'; sd = Math.random() < .7 ? sd : -sd; }
+  else if (r > .93) k = 'L'; else if (r > .87 && c.z > 6 && Math.abs(c.x) > 1.6) k = 'B';
+  else { if (Math.random() < .3 + (Math.abs(o.x) > .8 && weg !== sd ? .25 : 0)) sd = -sd; if (c.y > .7 && Math.random() < L0.mut * .3) tf = -.8; }
+  pl.zx = sd; pl.zz = tf; pl.armT = G.t; pl.arm = k;
+}
+
+/* ===== Schiedsrichter, läuft nur beim Gastgeber ===== */
+const ZIEL = 11;
+function richter() {
+  if (G.ph === 'rally' && G.ball) {
+    const b = G.ball, fern = G.pl[b.dran].art === 'netz' && b.tot.los === b.dran ? .32 : .03;
+    if (G.t >= b.t0 + b.tot.i * H + fern) punkt(1 - b.tot.los, b.tot.why, b);
+  } else if (G.ph === 'punkt' && G.t > G.pt + (G.demo ? 1.4 : 2.1)) setze({ ph: 'serve' });
+  else if (G.ph === 'pause' && G.t > G.pt + 4.2) setze({ ph: 'serve', sc: [0, 0] });
+}
+function punkt(w, why, b) {
+  const sc = G.sc.slice(), gm = G.gm.slice(), hist = G.hist.slice(); sc[w]++;
+  const st = G.stat || neuStat(); st.lang = Math.max(st.lang, b.n); st.ges += b.n; st.bw++;
+  if (b.who === w) st.win[w]++; else st.fehl[1 - w]++;
+  const neu = { win: w, why, stat: st, sc, srv: w, side: w === G.srv ? -G.side : 1, ph: 'punkt' };
+  if (sc[w] >= ZIEL && sc[w] - sc[1 - w] >= 2) {
+    gm[w]++; hist.push(sc.slice()); neu.gm = gm; neu.hist = hist; neu.side = 1;
+    neu.ph = gm[w] > G.best / 2 ? 'ende' : 'pause';
+  }
+  setze(neu);
+}
+function setze(neu) {                // Gastgeber ändert den Zustand und teilt ihn mit
+  if (neu.ph === 'serve') neu.r = G.r + 1;
+  const s = Object.assign({ ph: G.ph, srv: G.srv, side: G.side, sc: G.sc, gm: G.gm, hist: G.hist, r: G.r, win: G.win, why: G.why, stat: G.stat }, neu, { t: G.t });
+  zustand(s); if (G.modus === 'host') netzSenden({ a: 'st', s });
+}
+function zustand(s) {                // gilt auf allen Handys
+  const alt = G.ph; Object.assign(G, { ph: s.ph, srv: s.srv, side: s.side, sc: s.sc, gm: s.gm, hist: s.hist, r: s.r, win: s.win, why: s.why, stat: s.stat, pt: s.t });
+  if (s.ph === 'serve') {
+    G.ball = null; G.n = 0; G.tipp = null;
+    for (const p of G.pl) { p.arm = p.plan = p.dv = p.wurf = p.sw = p.ai = null; p.ziel = p.id === G.srv ? [G.side * 2.25, 6.35] : [-G.side * 1.75, 7.6]; }
+  } else for (const p of G.pl) { p.arm = null; if (!p.dv) p.plan = null; }
+  if (!G.demo) anzeige(alt);
+}
+function starte(o) {
+  G.demo = o.modus === 'demo'; G.modus = o.modus; G.ich = o.ich || 0; G.tempo = o.tempo; G.best = o.best; G.an = true; G.pause = false; G.halt = '';
+  o.pl.forEach((q, i) => { const p = G.pl[i] = neuSpieler(i); p.name = q.name; p.farbe = q.farbe; p.art = q.art; p.lv = q.lv || 0; p.x = i ? 1.6 : -1.6; p.z = 7; });
+  figurenFaerben();
+  if (G.court !== o.court) { G.court = o.court; courtMalen(); }
+  Object.assign(G, { sc: [0, 0], gm: [0, 0], hist: [], r: 0, srv: 0, side: 1, stat: neuStat(), ph: 'serve', ball: null });
+  uhrNeu(); setze({ ph: 'serve' });
+}
+const starteDemo = () => starte({ modus: 'demo', tempo: .87, best: 5, court: S.court, pl: [{ name: 'A', farbe: FARBEN[1], art: 'bot', lv: 2 }, { name: 'B', farbe: FARBEN[7], art: 'bot', lv: 3 }] });
+
+/* ===== Gemeinsame Uhr ===== */
+const U = { p0: 0, t0: 0, off: [], hostT: 0, hostH: '', lat: .03, rtt: 1, r: [] };
+const jetztS = () => performance.now() / 1000;
+function uhrNeu() { U.p0 = jetztS(); U.t0 = 0; G.t = 0; U.off = []; U.hostT = 0; U.hostH = ''; }
+function uhr(dt) {
+  if (G.modus === 'gast') {
+    if (U.hostH || !U.off.length) { return 0; }
+    let o = -1e9; for (const v of U.off) if (v > o) o = v;
+    const ziel = o + (jetztS() + U.lat) * G.tempo, f = ziel - G.t - dt * G.tempo; let d = Math.abs(f) > .2 ? f : f * .08; const alt = G.t; G.t += dt * G.tempo + d; return clamp(G.t - alt, 0, .05);
+  }
+  if (G.pause || G.halt) { U.t0 = G.t; U.p0 = jetztS(); return 0; }
+  if (dt > .2) { U.t0 = G.t; U.p0 = jetztS(); dt = 1 / 60; }
+  const ziel = U.t0 + (jetztS() - U.p0) * G.tempo; let d = dt * G.tempo; G.t += d; const f = ziel - G.t;
+  if (Math.abs(f) > .15) { U.t0 = G.t; U.p0 = jetztS(); } else { G.t += f * .06; d += f * .06; }
+  return Math.max(0, d);
+}
+function rechne(dt) {
+  if (!dt) return;
+  const n = dt > .025 ? Math.ceil(dt / .017) : 1, s = dt / n;
+  for (let i = 0; i < n; i++) for (const p of G.pl) bewege(p, s);
+  if (G.modus !== 'gast') richter();
+  // Ball und seine Geräusche
+  const b = G.ball;
+  if (b) {
+    ballBei(b, G.t, G.bp); const f = Math.exp(-dt * 16); for (let i = 0; i < 3; i++) { G.vis[i] *= f; G.bp[i] += G.vis[i]; }
+    const j = (G.t - b.t0) * HZ;
+    while (b.ei < b.ev.length && b.ev[b.ei].i <= j) { const e = b.ev[b.ei++]; if (j - e.i < 40) aufprall(e); }
+  } else {
+    const p = G.pl[G.srv], w = p.wurf;
+    if (w) { const u = clamp((G.t - w.t) / (w.tc - w.t), 0, 1); G.bp[0] = lerp(p.x - G.side * .1, w.p[0], u); G.bp[1] = lerp(1, w.p[1], u) + Math.sin(u * Math.PI) * .32; G.bp[2] = lerp(p.z - .3, w.p[2], u); }
+    else { G.bp[0] = p.x - G.side * .1; G.bp[1] = 1; G.bp[2] = p.z - .32; }
+  }
+}
+/* ===== Bild: Court, Figuren, Kamera ===== */
+const T3 = window.THREE;
+let ren, scene, cam, stirnTex, seitTex, bodenTex, flug3, schweif, ballM, ballP, ringZiel, ringIch, zielM, sonne, blitz;
+const LOOK = [
+  { a: '#1a3fc9', b: '#0a1a63', c: '#050a26', li: '#ff74c6', bo: '#2b2e35', bo2: '#1d2027', gl: '#2f6bff' },
+  { a: '#20439f', b: '#0d1c52', c: '#060b22', li: '#ff4a42', bo: '#33353b', bo2: '#222429', gl: '#4a7dff' },
+  { a: '#0d7a66', b: '#07433c', c: '#031a19', li: '#ffe14d', bo: '#28302f', bo2: '#1a2120', gl: '#22d3a8' }];
+const leinwand = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function saat(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+const WH = 5.0;                                   // sichtbare Wandhöhe
+function malStirn(c, k) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, m = w / (2 * W), y = v => h - v * m, r = saat(7);
+  let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, k.a); gr.addColorStop(.55, k.b); gr.addColorStop(1, k.c); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  // Publikum schimmert durch die Scheibe
+  for (let row = 0; row < 7; row++) for (let i = 0; i < 30; i++) {
+    const px = (i + (row % 2) * .5 + r() * .2) * w / 29, py = y(.62 + row * .36), s = 11 + row; if (r() < .2) continue;
+    g.fillStyle = `rgba(${150 + r() * 90 | 0},${165 + r() * 70 | 0},${210 + r() * 45 | 0},${.05 + r() * .09})`;
+    g.beginPath(); g.arc(px, py - s * 1.5, s * .55, 0, 7); g.fill(); g.beginPath(); g.ellipse(px, py, s, s * 1.1, 0, Math.PI, 0); g.fill();
+  }
+  gr = g.createRadialGradient(w / 2, h * .2, 10, w / 2, h * .2, w * .62); gr.addColorStop(0, k.gl + '66'); gr.addColorStop(1, k.gl + '00'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(200,220,255,.2)'; g.lineWidth = 2; for (const x of [.25, .5, .75]) { g.beginPath(); g.moveTo(w * x, 0); g.lineTo(w * x, y(BLECH)); g.stroke(); }
+  g.fillStyle = '#c9d4ee'; for (const x of [.25, .5, .75]) for (const v of [1.1, 2.55, 4.2]) g.fillRect(w * x - 7, y(v) - 3, 14, 6);
+  g.textAlign = 'center'; g.fillStyle = '#f4f7ff';
+  g.font = 'italic 800 104px "Avenir Next Condensed","Arial Narrow",Arial,sans-serif'; g.fillText('GLASKASTEN', w / 2, y(3.12), w * .66);
+  g.font = 'italic 700 56px "Avenir Next Condensed","Arial Narrow",Arial,sans-serif'; g.fillText('SQUASH OPEN', w / 2, y(2.68), w * .5);
+  g.font = '600 27px "Avenir Next Condensed","Arial Narrow",Arial,sans-serif'; g.globalAlpha = .7; g.fillText('Vier Wände, ein Ball', w / 2, y(1.42)); g.globalAlpha = 1;
+  // Blech
+  g.fillStyle = '#0b0d14'; g.fillRect(0, y(BLECH), w, h); g.fillStyle = '#dfe6fb'; g.font = 'italic 700 25px "Avenir Next Condensed","Arial Narrow",Arial,sans-serif';
+  ['DOPPELGELB', 'NICK & NICK', 'T-POSITION', 'KURZE LINIE', 'DOPPELGELB'].forEach((t, i) => g.fillText(t, w * (.1 + i * .2), y(.16)));
+  g.fillStyle = k.li; g.shadowColor = k.li; g.shadowBlur = 12; g.fillRect(0, y(BLECH + .05), w, .05 * m); g.fillRect(0, y(AUFS + .05), w, .05 * m); g.fillRect(0, y(AUS + .05), w, .05 * m); g.shadowBlur = 0;
+}
+function malSeite(c, k) {                          // links = vorn (z 0), rechts = hinten
+  const g = c.getContext('2d'), w = c.width, h = c.height, mx = w / L, my = h / WH, y = v => h - v * my, r = saat(21); g.clearRect(0, 0, w, h);
+  const linie = d => { g.beginPath(); g.moveTo(0, y(AUS) + d); g.lineTo(w, y(AUSH) + d); };
+  linie(0); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.save(); g.clip();
+  let gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, k.a); gr.addColorStop(.6, k.b); gr.addColorStop(1, k.c); g.globalAlpha = .93; g.fillStyle = gr; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+  for (let i = 0; i < 150; i++) { const px = r() * w, py = y(.4 + r() * 2.6); g.fillStyle = `rgba(190,205,255,${r() * .09})`; g.beginPath(); g.arc(px, py, 9, 0, 7); g.fill(); g.beginPath(); g.ellipse(px, py + 26, 16, 18, 0, Math.PI, 0); g.fill(); }
+  gr = g.createLinearGradient(0, y(0), 0, y(1.4)); gr.addColorStop(0, 'rgba(2,4,16,.75)'); gr.addColorStop(1, 'rgba(2,4,16,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.restore();
+  g.save(); linie(0); g.lineTo(w, 0); g.lineTo(0, 0); g.closePath(); g.fillStyle = k.a + '38'; g.fill(); g.restore();
+  g.strokeStyle = 'rgba(210,225,255,.28)'; g.lineWidth = 2; for (let i = 1; i < 5; i++) { const x = w * i / 5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.fillStyle = '#c3cfec'; for (const v of [.9, 2.1, 3.6]) g.fillRect(x - 6, y(v) - 3, 12, 6); }
+  g.strokeStyle = k.li; g.shadowColor = k.li; g.shadowBlur = 8; g.lineWidth = .06 * my; linie(0); g.stroke(); g.shadowBlur = 0;
+}
+function malBoden(c, k) {                          // oben = vorn
+  const g = c.getContext('2d'), w = c.width, h = c.height, m = w / (2 * W), r = saat(3);
+  let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, k.bo2); gr.addColorStop(.5, k.bo); gr.addColorStop(1, k.bo2); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = r() < .5 ? 'rgba(255,255,255,.022)' : 'rgba(0,0,0,.05)'; g.fillRect(r() * w, r() * h, 2 + r() * 16, 2); }
+  for (let i = 0; i < 170; i++) { const a = r() * 7, x = w / 2 + (r() - .5) * w * .9, y = h * (.3 + r() * .65); g.strokeStyle = `rgba(210,215,230,${.03 + r() * .07})`; g.lineWidth = 1 + r() * 4; g.beginPath(); g.arc(x, y, 14 + r() * 70, a, a + .3 + r() * .6); g.stroke(); }
+  gr = g.createLinearGradient(0, 0, 0, h * .3); gr.addColorStop(0, k.gl + '70'); gr.addColorStop(.35, k.gl + '22'); gr.addColorStop(1, k.gl + '00'); g.fillStyle = gr; g.fillRect(0, 0, w, h * .3);
+  for (const s of [0, 1]) { gr = g.createLinearGradient(s ? w : 0, 0, s ? w * .84 : w * .16, 0); gr.addColorStop(0, k.gl + '44'); gr.addColorStop(1, k.gl + '00'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  g.fillStyle = 'rgba(244,247,255,.92)'; g.textAlign = 'center'; g.font = '800 66px "Avenir Next","Arial Black",Arial,sans-serif'; g.fillText('GLASKASTEN', w / 2, .95 * m);
+  const s = .05 * m; g.fillStyle = k.li; g.shadowColor = k.li; g.shadowBlur = 9; g.fillRect(0, KURZ * m - s / 2, w, s); g.fillRect(w / 2 - s / 2, KURZ * m, s, h);
+  g.fillRect(BOX * m - s, KURZ * m, s, BOX * m); g.fillRect(0, (KURZ + BOX) * m - s, BOX * m, s); g.fillRect(w - BOX * m, KURZ * m, s, BOX * m); g.fillRect(w - BOX * m, (KURZ + BOX) * m - s, BOX * m, s); g.shadowBlur = 0;
+}
+function courtMalen() {
+  const k = LOOK[G.court]; malStirn(stirnTex.image, k); malSeite(seitTex.image, k); malBoden(bodenTex.image, k);
+  stirnTex.needsUpdate = seitTex.needsUpdate = bodenTex.needsUpdate = true;
+}
+const tex = (w, h) => { const t = new T3.CanvasTexture(leinwand(w, h)); t.encoding = T3.sRGBEncoding; t.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); return t; };
+function viereck(a, b, c, d) {                     // a unten links, b unten rechts, c oben rechts, d oben links
+  const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute([...a, ...b, ...c, ...d], 3)); g.setAttribute('uv', new T3.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setAttribute('normal', new T3.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
+}
+function bauWelt() {
+  ren = new T3.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); ren.outputEncoding = T3.sRGBEncoding; ren.shadowMap.enabled = true; ren.shadowMap.type = T3.PCFSoftShadowMap;
+  document.body.prepend(ren.domElement);
+  scene = new T3.Scene(); scene.background = new T3.Color('#04060f').convertSRGBToLinear(); cam = new T3.PerspectiveCamera(30, 1, 1, 80);
+  stirnTex = tex(1280, 1000); seitTex = tex(1024, 512); bodenTex = tex(1024, 1560);
+  const M = o => { if (o.color) o.color = new T3.Color(o.color).convertSRGBToLinear(); return new T3.MeshBasicMaterial(o); }, add = (g, m, o) => { const x = new T3.Mesh(g, m); if (o) x.renderOrder = o; x.matrixAutoUpdate = false; scene.add(x); return x; };
+  // Halle: Boden und Ränge
+  const hb = leinwand(256, 256), hg = hb.getContext('2d'), gr = hg.createRadialGradient(128, 128, 20, 128, 128, 128); gr.addColorStop(0, '#18234f'); gr.addColorStop(.45, '#0c132f'); gr.addColorStop(1, '#04060f'); hg.fillStyle = gr; hg.fillRect(0, 0, 256, 256);
+  const ht = new T3.CanvasTexture(hb); ht.encoding = T3.sRGBEncoding; add(viereck([-26, -.6, 34], [26, -.6, 34], [26, -.6, -18], [-26, -.6, -18]), M({ map: ht }));
+  raenge();
+  // Boden halb durchsichtig über dem Spiegelbild
+  add(viereck([-W, -2.4, L], [W, -2.4, L], [W, -2.4, 0], [-W, -2.4, 0]), M({ color: '#070b1c' }));
+  add(viereck([-W, 0, L], [W, 0, L], [W, 0, 0], [-W, 0, 0]), M({ map: bodenTex, transparent: true, opacity: .87, depthWrite: true }), 1);
+  const sh = add(viereck([-W, .004, L], [W, .004, L], [W, .004, 0], [-W, .004, 0]), new T3.ShadowMaterial({ opacity: .5 }), 2); sh.receiveShadow = true;
+  add(viereck([-W, 0, 0], [W, 0, 0], [W, WH, 0], [-W, WH, 0]), M({ map: stirnTex }));
+  add(viereck([-W, 0, 0], [-W, 0, L], [-W, WH, L], [-W, WH, 0]), M({ map: seitTex, transparent: true, side: T3.DoubleSide, depthWrite: false }), 1);
+  add(viereck([W, 0, 0], [W, 0, L], [W, WH, L], [W, WH, 0]), M({ map: seitTex, transparent: true, side: T3.DoubleSide, depthWrite: false }), 1);
+  // Rückwand aus Glas mit Tür
+  const st = [], bal = (x, y, z, w, h, d) => { const b = new T3.BoxGeometry(w, h, d); b.translate(x, y, z); st.push(b); };
+  for (const x of [-1.95, -.62, .62, 1.95]) bal(x, 1.3, L, .012, 2.6, .012); bal(0, 2.6, L, 2 * W, .02, .03); add(verbinde(st), M({ color: '#b9c9f2', transparent: true, opacity: .3, depthWrite: false }), 8);
+  st.length = 0; for (const x of [-1.95, -.62, .62, 1.95]) for (const y of [.5, 1.9]) bal(x, y, L, .17, .07, .03); bal(-W, 1.3, L, .05, 2.6, .05); bal(W, 1.3, L, .05, 2.6, .05); bal(-W, .02, L / 2, .05, .05, L); bal(W, .02, L / 2, .05, .05, L); bal(0, 0, L, 2 * W, .05, .05); bal(0, WH, 0, 2 * W + .1, .07, .1); bal(-W, WH / 2, 0, .07, WH, .07); bal(W, WH / 2, 0, .07, WH, .07);
+  add(verbinde(st), M({ color: '#11162b' }), 8);
+  // Licht für die Figuren
+  scene.add(new T3.HemisphereLight('#dbe5ff', '#2a3052', .72)); sonne = new T3.DirectionalLight('#fff6ea', .95); sonne.position.set(-2.2, 11, 7.6); sonne.target.position.set(0, 0, 4.9); sonne.castShadow = true; sonne.shadow.mapSize.set(1024, 1024);
+  Object.assign(sonne.shadow.camera, { left: -5.6, right: 5.6, top: 6, bottom: -6, near: 2, far: 18 }); sonne.shadow.radius = 3; sonne.shadow.bias = -.002; scene.add(sonne, sonne.target);
+  const kante = new T3.DirectionalLight('#6f95ff', .55); kante.position.set(1, 3, -8); scene.add(kante);
+  // Ball mit Schweif und Lichtpunkt am Boden
+  ballM = new T3.Mesh(new T3.SphereGeometry(.068, 16, 12), M({ color: '#ffffff' })); ballM.renderOrder = 6; scene.add(ballM);
+  const pc = leinwand(64, 64), pg = pc.getContext('2d'), pr = pg.createRadialGradient(32, 32, 0, 32, 32, 32); pr.addColorStop(0, 'rgba(255,255,255,.95)'); pr.addColorStop(.35, 'rgba(255,255,255,.4)'); pr.addColorStop(1, 'rgba(255,255,255,0)'); pg.fillStyle = pr; pg.fillRect(0, 0, 64, 64); const pt = new T3.CanvasTexture(pc);
+  ballP = new T3.Mesh(new T3.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), M({ map: pt, transparent: true, depthWrite: false })); ballP.renderOrder = 3; scene.add(ballP);
+  const sg = new T3.BufferGeometry(); sg.setAttribute('position', new T3.BufferAttribute(new Float32Array(SN * 6), 3).setUsage(T3.DynamicDrawUsage)); const sc = new Float32Array(SN * 6), si = [];
+  for (let i = 0; i < SN; i++) { const a = Math.pow(1 - i / (SN - 1), 1.6) * .75; sc.fill(a, i * 6, i * 6 + 6); if (i < SN - 1) si.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); }
+  sg.setAttribute('color', new T3.BufferAttribute(sc, 3)); sg.setIndex(si); schweif = new T3.Mesh(sg, M({ vertexColors: true, transparent: true, blending: T3.AdditiveBlending, depthWrite: false, side: T3.DoubleSide })); schweif.frustumCulled = false; schweif.renderOrder = 5; scene.add(schweif);
+  // Ringe
+  const rg = (i, a) => new T3.RingGeometry(i, a, 40).rotateX(-Math.PI / 2), rm = (f, o) => M({ color: f, transparent: true, opacity: o, depthWrite: false });
+  ringIch = new T3.Mesh(rg(.36, .42), rm('#fff', .8)); ringZiel = new T3.Mesh(rg(.27, .34), rm('#f6b73c', .95)); zielM = new T3.Mesh(rg(.0, .13), rm('#f6b73c', .8)); for (const m of [ringIch, ringZiel, zielM]) { m.position.y = .012; m.renderOrder = 4; scene.add(m); }
+  blitz = []; for (let i = 0; i < 6; i++) { const m = new T3.Mesh(new T3.RingGeometry(.75, 1, 28), M({ color: '#fff', transparent: true, depthWrite: false, side: T3.DoubleSide, blending: T3.AdditiveBlending })); m.renderOrder = 5; m.t = 9; m.visible = false; blitz.push(m); scene.add(m); }
+  FIG = [bauFigur(), bauFigur()];
+}
+const SN = 20;
+function verbinde(l) { const p = [], ix = []; let o = 0; for (const g of l) { p.push(...g.attributes.position.array); for (const i of g.index.array) ix.push(i + o); o += g.attributes.position.count; } const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; }
+let leute = [], leuteN = 0;
+function raenge() {
+  const r = saat(11), pl = [];
+  for (const s of [-1, 1]) for (let j = 0; j < 5; j++) for (let i = 0; i < 24; i++) if (r() > .07) pl.push([s * (5.1 + j * .95 + r() * .15), .1 + j * .62, -1.4 + i * .54 + r() * .2, s * -Math.PI / 2]);
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 31; i++) if (r() > .06) pl.push([-8.2 + i * .54 + r() * .2, .9 + j * .72, -2.6 - j * .95, 0]);
+  leuteN = pl.length; const ko = new T3.SphereGeometry(.115, 10, 8), ru = new T3.LatheGeometry([[.001, -.75], [.21, -.75], [.2, -.5], [.235, -.3], [.2, -.17], [.06, -.12], [.05, -.05]].map(q => new T3.Vector2(...q)), 12); ko.scale(.9, 1.15, 1); ru.scale(1.05, 1, .68);
+  const o = new T3.Object3D(), c = new T3.Color(), haut = ['#c99b7d', '#8d5f45', '#e0b698', '#6b4630'], hemd = ['#29417f', '#43508a', '#6d5f8e', '#8a8fa8', '#2e6d86', '#7b3c58', '#1f2a52'];
+  for (const [g, f] of [[ko, haut], [ru, hemd]]) {
+    const m = new T3.InstancedMesh(g, new T3.MeshLambertMaterial({ color: '#465087' }), leuteN); pl.forEach((p, i) => { o.position.set(p[0], p[1] + .55, p[2]); o.rotation.y = p[3]; o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(f[(r() * f.length) | 0]).convertSRGBToLinear()); }); m.frustumCulled = false; scene.add(m); leute.push(m);
+  }
+  const st = []; for (const s of [-1, 1]) for (let j = 0; j < 5; j++) { const b = new T3.BoxGeometry(.95, .62, 13.4); b.translate(s * (5.1 + j * .95), -.5 + j * .62, 4.7); st.push(b); }
+  for (let j = 0; j < 6; j++) { const b = new T3.BoxGeometry(18, .72, .95); b.translate(0, .25 + j * .72, -2.6 - j * .95); st.push(b); }
+  scene.add(new T3.Mesh(verbinde(st), new T3.MeshBasicMaterial({ color: new T3.Color('#0b1026').convertSRGBToLinear() })));
+}
+
+/* ===== Figuren: ein Netz mit 14 Knochen ===== */
+let FIG = [];
+const V3 = (x, y, z) => new T3.Vector3(x, y, z);
+const KN = { bec: 0, bru: 1, kop: 2, oaR: 3, uaR: 4, sch: 5, oaL: 6, uaL: 7, osR: 8, usR: 9, fuR: 10, osL: 11, usL: 12, fuL: 13 };
+const LM = { os: .43, us: .41, oa: .29, ua: .26 };
+const _x = V3(), _y = V3(), _z = V3();
+function knochen(m, o, y, hint) { _y.copy(y).normalize(); _z.copy(hint).addScaledVector(_y, -hint.dot(_y)); if (_z.lengthSq() < 1e-6) _z.set(_y.y, _y.z, _y.x).addScaledVector(_y, -(_y.y * _y.x + _y.z * _y.y + _y.x * _y.z)); _z.normalize(); _x.crossVectors(_y, _z); m.makeBasis(_x, _y, _z); m.setPosition(o); }
+function bauFigur() {
+  const f = V3(0, 0, -1), u = V3(0, 1, 0), bind = []; const set = (i, o, y, h) => { const m = new T3.Matrix4(); knochen(m, o, y, h); bind[i] = m; };
+  const P = V3(0, .95, 0), Mi = V3(0, 1.15, 0), N = V3(0, 1.5, 0); set(0, P, u, f); set(1, Mi, u, f); set(2, N, u, f);
+  const J = {}; for (const [s, n] of [[1, 'R'], [-1, 'L']]) {
+    const sh = V3(s * .19, 1.44, 0), d = V3(s * .2, -.98, 0).normalize(), el = sh.clone().addScaledVector(d, LM.oa), ha = el.clone().addScaledVector(d, LM.ua), hi = V3(s * .1, .92, 0), kn = V3(s * .1, .49, 0), an = V3(s * .1, .08, 0);
+    set(KN['oa' + n], sh, d, f); set(KN['ua' + n], el, d, f); set(KN['os' + n], hi, V3(0, -1, 0), f); set(KN['us' + n], kn, V3(0, -1, 0), f); set(KN['fu' + n], an, u, f); J[n] = { sh, el, ha, hi, kn, an, d };
+  }
+  set(5, J.R.ha, V3(0, 0, -1), V3(0, 1, 0));
+  const pos = [], ix = [], si = [], sw = [], teil = [], SEG = 14;
+  function ring(c, a, b, ra, rb, art, w) { const o = pos.length / 3; for (let i = 0; i < SEG; i++) { const t = i / SEG * Math.PI * 2, x = Math.cos(t) * ra, y = Math.sin(t) * rb; pos.push(c.x + a.x * x + b.x * y, c.y + a.y * x + b.y * y, c.z + a.z * x + b.z * y); si.push(w[0], w[2] === undefined ? w[0] : w[1], 0, 0); sw.push(w[2] === undefined ? 1 : w[2], w[2] === undefined ? 0 : 1 - w[2], 0, 0); teil.push(art); } return o; }
+  function rohr(l) { let alt = -1, st = pos.length / 3; for (const r of l) { const o = ring(...r); if (alt >= 0) for (let i = 0; i < SEG; i++) { const j = (i + 1) % SEG; ix.push(alt + i, o + i, alt + j, alt + j, o + i, o + j); } alt = o; } for (const [o, d] of [[st, 1], [alt, 0]]) for (let i = 1; i < SEG - 1; i++) d ? ix.push(o, o + i, o + i + 1) : ix.push(o, o + i + 1, o + i); }
+  const X = V3(1, 0, 0), Z = V3(0, 0, 1);
+  // Rumpf: Hose, Trikot
+  const ru = (y, a, b, t, w) => [V3(0, y, 0), X, Z, a, b, t, w];
+  rohr([ru(.86, .1, .085, 'hose', [0]), ru(.9, .155, .118, 'hose', [0]), ru(.99, .158, .115, 'hose', [0]), ru(1.0, .163, .12, 'hemd', [0]), ru(1.06, .152, .112, 'hemd', [0, 1, .8]), ru(1.14, .15, .108, 'hemd', [0, 1, .45]), ru(1.24, .168, .116, 'hemd', [0, 1, .1]), ru(1.34, .186, .124, 'hemd', [1]), ru(1.42, .186, .115, 'hemd', [1]), ru(1.47, .135, .09, 'hemd', [1]), ru(1.49, .068, .064, 'hemd', [1])]);
+  rohr([ru(1.46, .058, .056, 'haut', [1]), ru(1.53, .052, .052, 'haut', [1, 2, .4]), ru(1.57, .055, .06, 'haut', [2])]);
+  const kp = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI, y = 1.665 - Math.cos(a) * .125, r = Math.max(.006, Math.sin(a)); kp.push([V3(0, y, -.012), X, Z, r * .083, r * .1, i === 6 ? 'band' : i > 6 ? 'haar' : 'kopf', [2]]); } kp.splice(6, 0, [kp[6][0].clone(), X, Z, .0835, .1005, 'kopf', [2]]); kp.splice(8, 0, [kp[7][0].clone().add(V3(0, .028, 0)), X, Z, .081, .097, 'band', [2]]); rohr(kp);
+  for (const n of ['R', 'L']) {
+    const j = J[n], oa = KN['oa' + n], ua = KN['ua' + n], os = KN['os' + n], us = KN['us' + n], fu = KN['fu' + n], a = V3().crossVectors(j.d, Z).normalize(), arm = (t, r, art, w) => [j.sh.clone().addScaledVector(j.d, t), a, Z, r, r, art, w];
+    rohr([arm(-.05, .03, 'hemd', [1, oa, .5]), arm(-.02, .057, 'hemd', [1, oa, .35]), arm(.06, .06, 'hemd', [oa]), arm(.15, .06, 'hemd', [oa]), arm(.152, .044, 'haut', [oa]), arm(.23, .04, 'haut', [oa, ua, .85]), arm(.29, .038, 'haut', [oa, ua, .5]), arm(.35, .041, 'haut', [oa, ua, .1]), arm(.47, .03, 'haut', [ua]), arm(.475, n === 'R' ? .036 : .03, n === 'R' ? 'band' : 'haut', [ua]), arm(.51, n === 'R' ? .036 : .028, n === 'R' ? 'band' : 'haut', [ua]), arm(.53, .036, 'haut', [ua]), arm(.58, .042, 'haut', [ua]), arm(.63, .02, 'haut', [ua])]);
+    const bn = (y, r, art, w, z = 0) => [V3(j.hi.x, y, z), X, Z, r, r * 1.04, art, w];
+    rohr([bn(.97, .06, 'hose', [0]), bn(.92, .098, 'hose', [0, os, .5]), bn(.82, .1, 'hose', [os]), bn(.68, .098, 'hose', [os]), bn(.66, .098, 'hose', [os]), bn(.659, .072, 'haut', [os]), bn(.56, .06, 'haut', [os, us, .85]), bn(.49, .055, 'haut', [os, us, .5]), bn(.42, .053, 'haut', [os, us, .12]), bn(.33, .06, 'haut', [us], .012), bn(.22, .045, 'haut', [us], .006), bn(.215, .049, 'socke', [us], .006), bn(.12, .044, 'socke', [us, fu, .8]), bn(.07, .045, 'socke', [fu])]);
+    const Yy = V3(0, 1, 0), sc = (z, w, h, y) => [V3(j.an.x, y, z), X, Yy, w, h, 'schuh', [fu]]; rohr([sc(.085, .02, .03, .045), sc(.07, .044, .047, .05), sc(0, .05, .052, .05), sc(-.08, .054, .04, .042), sc(-.16, .05, .03, .032), sc(-.195, .025, .018, .024)]);
+  }
+  // Schläger entlang -z in der Bindung, Fläche senkrecht zu y
+  const h = J.R.ha, rk = (d, r, art) => [V3(h.x, h.y, h.z - d), X, V3(0, 1, 0), r, r, art, [5]];
+  rohr([rk(-.07, .018, 'griff'), rk(.12, .017, 'griff'), rk(.125, .01, 'rahmen'), rk(.36, .009, 'rahmen')]);
+  { const n = 26, c = .53, rx = .112, rl = .165, t = .012, o0 = pos.length / 3; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, cx = Math.sin(a) * rx, cz = Math.cos(a) * rl; for (let k = 0; k < 4; k++) { const b = k / 4 * Math.PI * 2 + .785, q = 1 + Math.cos(b) * t / .13; pos.push(h.x + cx * q, h.y + Math.sin(b) * t, h.z - c - cz * q); si.push(5, 0, 0, 0); sw.push(1, 0, 0, 0); teil.push('rahmen'); const i2 = (i + 1) % n, k2 = (k + 1) % 4; ix.push(o0 + i * 4 + k, o0 + i2 * 4 + k, o0 + i * 4 + k2, o0 + i * 4 + k2, o0 + i2 * 4 + k, o0 + i2 * 4 + k2); } } }
+  const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.setAttribute('skinIndex', new T3.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T3.Float32BufferAttribute(sw, 4)); g.setAttribute('color', new T3.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.computeVertexNormals();
+  const bones = bind.map(() => new T3.Bone()), inv = bind.map(m => m.clone().invert()), sk = new T3.Skeleton(bones, inv);
+  const mk = (mat, sy) => { const m = new T3.SkinnedMesh(g, mat); m.bindMode = 'detached'; m.bind(sk, new T3.Matrix4()); m.scale.y = sy; m.frustumCulled = false; scene.add(m); return m; };
+  const m = mk(new T3.MeshStandardMaterial({ vertexColors: true, skinning: true, roughness: .72, metalness: 0, side: T3.DoubleSide }), 1); m.castShadow = true;
+  const sp = mk(new T3.MeshLambertMaterial({ vertexColors: true, skinning: true, side: T3.DoubleSide, color: '#b8c4ee', emissive: '#10131c' }), -1);
+  // Bespannung
+  const bc = leinwand(64, 96), bg = bc.getContext('2d'); bg.fillStyle = 'rgba(255,255,255,.1)'; bg.fillRect(0, 0, 64, 96); bg.strokeStyle = 'rgba(255,255,255,.6)'; bg.lineWidth = 1.4; for (let i = 4; i < 64; i += 7) { bg.beginPath(); bg.moveTo(i, 0); bg.lineTo(i, 96); bg.stroke(); } for (let i = 4; i < 96; i += 7) { bg.beginPath(); bg.moveTo(0, i); bg.lineTo(64, i); bg.stroke(); }
+  const sg = new T3.CircleGeometry(1, 24); sg.scale(.108, .16, 1); sg.translate(0, .53, 0); const sa = new T3.Mesh(sg, new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(bc), transparent: true, side: T3.DoubleSide, depthWrite: false })); sa.matrixAutoUpdate = false; sa.frustumCulled = false; sa.renderOrder = 5; scene.add(sa);
+  return { m, sp, sa, g, teil, bones };
+}
+function figurenFaerben() {
+  G.pl.forEach((p, i) => {
+    const F0 = FIG[i]; if (!F0) return; const c = new T3.Color(), a = F0.g.attributes.color, hemd = p.farbe, dunkel = hemd === FARBEN[7];
+    const pal = { hemd, hose: dunkel ? '#15171d' : i ? '#1a1d28' : '#f0f2fa', haut: ['#d9a380', '#a8714f'][i], kopf: ['#d9a380', '#a8714f'][i], haar: ['#3d2a1c', '#15100e'][i], band: dunkel ? '#ffffff' : hemd, socke: '#f7f8ff', schuh: ['#ffffff', '#e8edff'][i], griff: '#f3f3f3', rahmen: ['#ff6a3c', '#5dff9b'][i] };
+    F0.teil.forEach((t, j) => { c.set(pal[t]).convertSRGBToLinear(); a.setXYZ(j, c.r, c.g, c.b); }); a.needsUpdate = true;
+  });
+}
+
+/* ===== Haltung ===== */
+const pool = []; let pn = 0; const v3 = (x, y, z) => { const v = pool[pn] || (pool[pn] = V3()); pn++; return v.set(x, y, z); };
+const mix = (a, b, t) => v3(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
+const plus = (a, ...r) => { const o = v3(a.x, a.y, a.z); for (let i = 0; i < r.length; i += 2) o.addScaledVector(r[i], r[i + 1]); return o; };
+function gelenk(A, Z, l1, l2, pol) {               // Mittelgelenk zweier Knochen, zieht Z bei Bedarf heran
+  const d = v3(0, 0, 0).subVectors(Z, A); let l = d.length() || .001; const mx = (l1 + l2) * .998; if (l > mx) { Z.copy(A).addScaledVector(d, mx / l); l = mx; } const mn = Math.abs(l1 - l2) + .05; if (l < mn) l = mn; d.normalize();
+  const a = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)), p = v3(pol.x, pol.y, pol.z).addScaledVector(d, -pol.dot(d)).normalize(); return plus(A, d, a, p, h);
+}
+const winkel = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+function haltung(pl, F0, dt) {
+  pn = 0; const t = G.t, vx = pl.vx, vz = pl.vz, sp = Math.hypot(vx, vz), B0 = F0.bones, up = v3(0, 1, 0);
+  let sw = pl.sw, tau = sw ? t - sw.tc : 9; if (sw && tau > .75) { sw = null; if (pl.art !== 'netz') pl.sw = null; }
+  const holt = (pl.arm || pl.fernArm || (sw && tau < 0)) ? 1 : 0; pl.bk += (holt - pl.bk) * (1 - Math.exp(-dt * 14));
+  let seite = sw ? sw.s : pl.fernArm || (pl.arm && G.ball ? stand(G.bp[0], G.bp[2], pl.x)[2] : 1);
+  if (sw && !sw.hit && tau > .1) { sw = null; }
+  const nach = sw && sw.hit ? 1 - glatt((tau - .24) / .4) : 0, ws = Math.max(pl.bk, nach);          // Gewicht Schlaghaltung
+  const lauf = glatt((sp - .25) / 1.4);
+  // Blickrichtung
+  let yz = 0; if (sp > .8) { const m = Math.atan2(vx, -vz); yz = clamp(m, -2.1, 2.1) * .72 * lauf; if (Math.abs(m) > 2.3) yz *= .55; }
+  if (ws > .05) yz = lerp(yz, seite * 1.05, ws * .9);
+  if (G.ph === 'serve' && sp < .3 && !sw) yz = G.srv === pl.id ? -G.side * .9 : (pl.x > 0 ? -.45 : .45);
+  if (pl.dv) yz = Math.atan2(pl.dv.dx, -pl.dv.dz);
+  pl.yaw += winkel(pl.yaw, yz) * (1 - Math.exp(-dt * 11));
+  const f = v3(Math.sin(pl.yaw), 0, -Math.cos(pl.yaw)), r = v3(Math.cos(pl.yaw), 0, Math.sin(pl.yaw)), root = v3(pl.x, 0, pl.z);
+  // Schlaggrößen
+  let u = v3(seite, 0, 0), bp = null, tief = 0; if (sw) { bp = v3(sw.p[0], sw.p[1], sw.p[2]); u.set(bp.x - pl.x, 0, bp.z - pl.z); if (u.lengthSq() < .01) u.set(seite, 0, 0); u.normalize(); tief = clamp((.95 - bp.y) / .9, 0, 1); }
+  const nah = sw ? Math.exp(-Math.pow(tau * (tau < 0 ? 5 : 3.6), 2)) : 0, hd = sw ? v3(sw.d[0], 0, sw.d[1]) : v3(0, 0, -1);
+  // Hechtsprung
+  let hw = 0, liegt = 0; const dv = pl.dv; if (dv) { const a = t - dv.t0, D = dv.tc - dv.t0; hw = glatt(a / (D * .8)) * (1 - glatt((a - D - .32) / .5)); liegt = glatt((a - D * .55) / .22) * (1 - glatt((a - D - .3) / .42)); }
+  const phi = pl.phi, amp = (.17 + .068 * sp), wipp = Math.sin(t * 5 + pl.id * 2) * .012 * (1 - lauf);
+  let hock = .11 + lauf * .03 + nah * (.08 + tief * .24) + wipp + Math.abs(Math.sin(phi)) * .03 * lauf; const jub = pl.jubel > t ? 1 : 0; if (jub) hock = .03;
+  let P = plus(root, up, .95 - hock, u, nah * .12, f, -.03);
+  if (dv) { P = mix(P, plus(root, up, lerp(.62, .17, liegt)), hw); }
+  let s1 = plus(up, f, .2 + lauf * .12 * Math.min(1, sp / 4) + nah * .1, u, nah * (.22 + tief * .4)); if (jub) s1 = plus(up, f, -.05); s1.normalize();
+  if (dv) { const w = v3(dv.dx, lerp(.35, .06, liegt), dv.dz).normalize(); s1 = mix(s1, w, hw).normalize(); }
+  const s2 = plus(s1, up, dv ? hw * .1 : .1, f, .07).normalize(), Mi = plus(P, s1, .2), N = plus(Mi, s2, .35);
+  // Schulterdrehung
+  let dreh = Math.sin(phi) * .3 * lauf; if (sw) dreh = lerp(dreh, seite * (tau < 0 ? .55 * (1 - glatt((tau + .16) / .16)) : -.55 * glatt(tau / .2)), Math.max(pl.bk, nach)); else dreh += seite * pl.bk * .5;
+  const rs = plus(v3(0, 0, 0), r, Math.cos(dreh), f, -Math.sin(dreh)).normalize(), fs = v3(0, 0, 0).crossVectors(s2, rs).normalize();
+  knochen(B0[0].matrixWorld, P, s1, v3(0, 0, 0).crossVectors(s1, r)); knochen(B0[1].matrixWorld, Mi, s2, fs);
+  const blick = v3(G.bp[0] - pl.x, 0, G.bp[2] - pl.z); if (blick.lengthSq() < .2 || blick.normalize().dot(f) < -.2) blick.copy(f); blick.lerp(f, .35).normalize(); const ko = plus(up, s2, .7, blick, .06).normalize(); if (dv) ko.lerp(up, hw * .5).normalize(); knochen(B0[2].matrixWorld, N, ko, blick);
+  // Beine
+  const md = sp > .05 ? v3(vx / sp, 0, vz / sp) : v3(f.x, 0, f.z);
+  for (const [j, n] of [[1, 'R'], [-1, 'L']]) {
+    const ph = phi + (j > 0 ? 0 : Math.PI), hi = plus(P, r, j * .1, s1, -.03), br = lerp(.24, .1, lauf);
+    let fu = plus(root, r, j * br, md, -Math.cos(ph) * amp * lauf, up, .08 + Math.max(0, Math.sin(ph)) * (.06 + .035 * sp) * lauf); let ff = v3(f.x, 0, f.z);
+    if (nah > .02 && !dv) { const vorn = (j === (seite > 0 ? -1 : 1)); const z = vorn ? plus(root, u, .52 + tief * .16, hd, .16, up, .08) : plus(root, u, -.3 - tief * .1, hd, -.12, up, .08); fu = mix(fu, z, nah * .92); if (vorn) ff.lerp(u, nah * .8).normalize(); }
+    if (jub) fu = plus(root, r, j * .16, up, .08 + Math.max(0, Math.sin(t * 9)) * .1);
+    if (dv) { const z = plus(P, s1, -.78 + (j > 0 ? .08 : 0), r, j * .13, up, lerp(.12, .06, liegt) + (j > 0 ? .1 : 0)); z.y = Math.max(.07, z.y); fu = mix(fu, z, hw); }
+    const kn = gelenk(hi, fu, LM.os, LM.us, plus(ff, up, dv ? -hw : .15)); if (kn.y < .06) kn.y = .06;
+    knochen(B0[KN['os' + n]].matrixWorld, hi, v3(0, 0, 0).subVectors(kn, hi), ff); knochen(B0[KN['us' + n]].matrixWorld, kn, v3(0, 0, 0).subVectors(fu, kn), ff);
+    const kipp = Math.max(0, Math.sin(ph)) * .7 * lauf, fy = plus(up, ff, dv ? hw * 1.4 : kipp).normalize(); knochen(B0[KN['fu' + n]].matrixWorld, fu, fy, plus(ff, up, dv ? -hw : -kipp));
+  }
+  // Schlagarm
+  const sR = plus(Mi, s2, .29, rs, .19), sL = plus(Mi, s2, .29, rs, -.19);
+  let hR = plus(P, f, .33, r, .1 + Math.sin(phi) * .05 * lauf, up, .2), rd = plus(up, f, .55, r, -.35), fl = v3(f.x, 0, f.z);
+  if (lauf > .01) { hR = mix(hR, plus(P, f, .26 + Math.sin(phi) * .12, r, .22, up, .17), lauf); }
+  if (jub) { hR = plus(sR, up, .5, r, .08); rd = plus(up, r, .3); }
+  if (ws > .01 && !jub) {
+    const back = -1, bh = plus(sR, u, seite > 0 ? .2 : .1, hd, -.3, up, .12), br = plus(up, hd, -.75, u, .15); if (seite < 0) { bh.copy(plus(N, u, .26, hd, -.22, up, -.06)); }
+    let zh = bh, zr = br;
+    if (sw) {
+      const cr = plus(v3(0, 0, 0), u, .86, up, clamp((sw.p[1] - 1) * .7, -.5, .7), hd, .1).normalize(), ch = plus(bp, cr, -.5), eh = plus(N, hd, .38, u, -.12, up, .12), er = plus(up, hd, .25, u, -.7).normalize();
+      if (tau < 0) { const k = glatt((tau + .15) / .15), bog = Math.sin(k * Math.PI) * .12; zh = mix(bh, ch, k); zh.addScaledVector(up, -bog); zr = mix(br, cr, k); }
+      else { const k = 1 - Math.pow(1 - clamp(tau / .24, 0, 1), 2), bog = Math.sin(k * Math.PI) * .16; zh = mix(ch, eh, k); zh.addScaledVector(hd, bog); zr = mix(cr, er, k); zr.addScaledVector(hd, bog * 5); }
+    }
+    hR = mix(hR, zh, ws); rd = mix(rd.normalize(), zr.normalize(), ws); fl = mix(fl, hd, ws);
+  }
+  if (dv && bp) { const z = tau < .05 ? plus(bp, v3(dv.dx, .1, dv.dz), -.5) : plus(N, v3(dv.dx, 0, dv.dz), .5, r, .15); z.y = Math.max(.06, z.y); hR = mix(hR, z, hw); rd = mix(rd, v3(dv.dx, .12, dv.dz), hw); fl = mix(fl, up, hw); }
+  rd.normalize(); let el = gelenk(sR, hR, LM.oa, LM.ua, plus(up, up, -2, f, -.5, r, .5));
+  knochen(B0[3].matrixWorld, sR, v3(0, 0, 0).subVectors(el, sR), fs); knochen(B0[4].matrixWorld, el, v3(0, 0, 0).subVectors(hR, el), fs);
+  const ha = plus(hR, v3(0, 0, 0).subVectors(hR, el).normalize(), .06); knochen(B0[5].matrixWorld, ha, rd, fl); F0.sa.matrix.copy(B0[5].matrixWorld); F0.sa.matrixWorldNeedsUpdate = true;
+  // freier Arm
+  let hL = plus(P, f, .3, r, -.14, up, .22); if (lauf > .01) hL = mix(hL, plus(P, f, .2 - Math.sin(phi) * .24, r, -.24, up, .2 + Math.abs(Math.sin(phi)) * .08), lauf);
+  if (ws > .01) hL = mix(hL, plus(N, rs, -.42, up, -.12 + nah * .1, hd, .22), ws * .85); if (jub) hL = plus(sL, up, .5, r, -.1);
+  if (G.ph === 'serve' && G.srv === pl.id && !pl.ziel) hL = v3(G.bp[0], Math.min(G.bp[1], 1.25) - .06, G.bp[2]);
+  if (dv) { const z = plus(N, v3(dv.dx, 0, dv.dz), .3, r, -.25); z.y = Math.max(.05, lerp(.4, .05, liegt)); hL = mix(hL, z, hw); }
+  el = gelenk(sL, hL, LM.oa, LM.ua, plus(up, up, -2, f, -.5, r, -.5)); knochen(B0[6].matrixWorld, sL, v3(0, 0, 0).subVectors(el, sL), fs); knochen(B0[7].matrixWorld, el, v3(0, 0, 0).subVectors(hL, el), fs);
+  pl.phi = (pl.phi + Math.PI * sp / (2 * amp) * dt) % (Math.PI * 2);
+}
+
+/* ===== Kamera: Court genau in den freien Bereich einpassen ===== */
+const K = { x: 0, bx: 0, by: 0, bz: 0, s: 1, w: 0, h: 0 };
+function rand(n) { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0; }
+let probe;
+function einpassen() {
+  if (!probe) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:var(--sat) var(--sar) var(--sab) var(--sal)'; document.body.append(probe); }
+  const cs = getComputedStyle(probe), sa = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 };
+  const w = innerWidth, h = innerHeight, hoch = h > w; ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); ren.setSize(w, h, false); K.w = w; K.h = h;
+  const pitch = hoch ? .66 : .4, D = hoch ? 19 : 15, ty = 1.1, tz = 5.1; K.by = ty + Math.sin(pitch) * D; K.bz = tz + Math.cos(pitch) * D; cam.position.set(0, K.by, K.bz); cam.lookAt(0, ty, tz); cam.updateMatrixWorld();
+  const oben = hoch ? 4.75 : 4.35, pk = [[W, 0, L], [W, 0, 0], [W, oben, 0], [W, hoch ? 2.2 : 0, L]], v = V3(); let mx = 0, y0 = 9, y1 = -9;
+  for (const p of pk) { v.set(...p).applyMatrix4(cam.matrixWorldInverse); mx = Math.max(mx, Math.abs(v.x / -v.z)); const y = v.y / -v.z; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const tafelH = hoch ? 62 : 58, re = hoch ? { x: w - 10, t: sa.t + 50, b: h - Math.max(sa.b, 10) - 214 - tafelH } : { x: w, t: 4, b: h - Math.max(sa.b, 6) - 36 };
+  // quer: Court darf nicht unter die Schlagtasten geraten, notfalls rückt er zur Stickseite
+  const li = S.seite ? -1 : 1, frei = w / 2 - (S.seite ? sa.l : sa.r) - 20 - (w <= 740 ? 148 : 176), gegen = w / 2 - (S.seite ? sa.r : sa.l) - 40;
+  const s = Math.min(hoch ? re.x / (2 * mx) : (frei + gegen) / (2 * mx), (re.b - re.t) / (y1 - y0)), cx = hoch ? 0 : -li * Math.max(0, s * mx - frei), my = hoch ? re.t + (re.b - re.t) * .5 : (re.t + re.b) / 2, oy = 1 - 2 * my / h, e = cam.projectionMatrix.elements, n = 2, f = 60;
+  const P = (y0 + y1) / 2; e.fill(0); e[0] = 2 * s / w; e[5] = 2 * s / h; e[8] = -2 * cx / w; e[9] = -(oy - P * 2 * s / h); e[10] = -(f + n) / (f - n); e[11] = -1; e[14] = -2 * f * n / (f - n); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  for (const id of ['tafel', 'ruf', 'tipp']) $(id).style.left = Math.round(w / 2 + cx) + 'px';
+  const unten = my + (P - y0) * s, obenY = my - (y1 - P) * s, ta = $('tafel');
+  if (hoch) { ta.style.top = Math.round(unten + 10) + 'px'; ta.style.bottom = 'auto'; } else { ta.style.top = 'auto'; ta.style.bottom = Math.max(4, sa.b * .5) + 'px'; }
+  $('ruf').style.top = Math.round(lerp(obenY, unten, hoch ? .2 : .24)) + 'px'; const tp = $('tipp').style; if (hoch) { tp.top = Math.round(unten + 78) + 'px'; tp.bottom = 'auto'; } else { tp.top = '8px'; tp.bottom = 'auto'; }
+  stickRuhe();
+}
+
+/* ===== ein Bild zeichnen ===== */
+const tA = V3(), tB = V3(), tC = V3(), tD = V3(), sp3 = [0, 0, 0];
+function effekt(x, y, z, art, g, f) { let m = blitz[0]; for (const b of blitz) if (b.t > m.t) m = b; m.t = 0; m.g = g; m.visible = true; m.position.set(x, y, z); m.rotation.set(art === 4 ? -Math.PI / 2 : 0, art === 2 ? Math.PI / 2 : 0, 0); m.material.color.set(f || '#fff'); }
+function zeichne(dt, gdt) {
+  marke('Figuren'); for (let i = 0; i < 2; i++) haltung(G.pl[i], FIG[i], gdt);
+  marke('Zeichnen');
+  const b = G.bp; ballM.position.set(b[0], b[1], b[2]); const hg = clamp(b[1], 0, 4), ps = .3 + hg * .13; ballP.position.set(b[0], .014, b[2]); ballP.scale.set(ps, 1, ps); ballP.material.opacity = .8 - hg * .13;
+  const ap = schweif.geometry.attributes.position, ar = ap.array, bl = G.ball; schweif.visible = !!bl;
+  if (bl) {
+    let lx = b[0], ly = b[1], lz = b[2]; tC.set(0, K.by, K.bz);
+    for (let i = 0; i < SN; i++) {
+      ballBei(bl, Math.max(bl.t0, G.t - i * .0085), sp3); const wv = 1 - i / SN; for (let j = 0; j < 3; j++) sp3[j] += G.vis[j] * wv;
+      tA.set(sp3[0] - lx, sp3[1] - ly, sp3[2] - lz); if (i === 0) tA.set(1, 0, 0); tB.set(sp3[0], sp3[1], sp3[2]).sub(tC); tD.crossVectors(tA, tB); const l = tD.length(); if (l > 1e-6) tD.multiplyScalar(.058 * (1 - i / SN) / l); else tD.set(0, 0, 0);
+      const o = i * 6; ar[o] = sp3[0] + tD.x; ar[o + 1] = sp3[1] + tD.y; ar[o + 2] = sp3[2] + tD.z; ar[o + 3] = sp3[0] - tD.x; ar[o + 4] = sp3[1] - tD.y; ar[o + 5] = sp3[2] - tD.z; lx = sp3[0]; ly = sp3[1]; lz = sp3[2];
+    } ap.needsUpdate = true;
+  }
+  const ich = G.pl[G.ich], tp = G.tipp; ringIch.visible = !G.demo; ringIch.position.x = ich.x; ringIch.position.z = ich.z;
+  ringZiel.visible = !!(S.hilfe && tp && spielbar(ich) && !ich.dv);
+  if (ringZiel.visible) { const rest = clamp(G.ball.t0 + tp.i * H - G.t, 0, 1.5), s = 1 + rest * .9; ringZiel.position.x = tp.s[0]; ringZiel.position.z = tp.s[1]; ringZiel.scale.set(s, 1, s); }
+  zielM.visible = !!(ich.arm && !G.demo); if (zielM.visible) { const k = ich.arm, sd = Math.abs(ich.zx) > .28 ? Math.sign(ich.zx) : (Math.sign(G.bp[0]) || 1), tf = clamp(ich.zz, -1, 1); zielM.position.x = (k === 'B' ? -sd : sd) * 2.55; zielM.position.z = k === 'S' ? 1.6 : k === 'B' ? 1.9 : k === 'L' ? 8.2 : tf < 0 ? lerp(7.2, 4.3, -tf) : lerp(7.2, 8.3, tf); }
+  for (const m of blitz) if (m.visible) { m.t += dt; const u = m.t / .28; if (u >= 1) m.visible = false; else { const s = .06 + u * .34 * m.g; m.scale.set(s, s, s); m.material.opacity = (1 - u) * .8; } }
+  K.x += (clamp(G.bp[0], -3, 3) * (K.h > K.w ? .045 : .13) - K.x) * (1 - Math.exp(-dt * 2.5)); cam.position.set(K.x, K.by, K.bz);
+  ren.render(scene, cam);
+}
+/* ===== Ton ===== */
+let AC = null, aus = null, hall = null, KL = {}, roh = null;
+const SR = 24000;
+function tonRechnen() {
+  const mk = (d, fn) => { const n = d * SR | 0, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = fn(i / SR, i); return a; }, r = saat(99), ns = () => r() * 2 - 1, TP = Math.PI * 2;
+  const tp = (a, k) => { let y = 0; for (let i = 0; i < a.length; i++) { y += (a[i] - y) * k; a[i] = y; } return a; };
+  roh = {};
+  roh.schlag = mk(.16, t => (Math.sin(TP * (520 * t - 900 * t * t)) * Math.exp(-t * 60) * .7 + Math.sin(TP * 1130 * t) * Math.exp(-t * 90) * .35 + ns() * Math.exp(-t * 260) * .8) * .8);
+  roh.wand = mk(.24, t => Math.sin(TP * (210 * t - 180 * t * t)) * Math.exp(-t * 34) * .9 + Math.sin(TP * 640 * t) * Math.exp(-t * 70) * .28 + ns() * Math.exp(-t * 200) * .55);
+  roh.boden = mk(.13, t => Math.sin(TP * (165 * t - 260 * t * t)) * Math.exp(-t * 48) * .85 + ns() * Math.exp(-t * 240) * .25);
+  roh.blech = mk(.5, t => (Math.sin(TP * 318 * t) + Math.sin(TP * 547 * t) * .8 + Math.sin(TP * 811 * t) * .6 + Math.sin(TP * 1423 * t) * .5 + Math.sin(TP * 2210 * t) * .3) * Math.exp(-t * 13) * .28 + ns() * Math.exp(-t * 50) * .5);
+  roh.quietsch = mk(.15, t => { const f = 1650 + 500 * Math.sin(t * 34); return Math.sin(TP * f * t + Math.sin(TP * 90 * t) * 1.8) * Math.sin(Math.PI * t / .15) * .3 + ns() * .04; });
+  const kl = new Float32Array(3.2 * SR | 0), kk = []; for (let i = 0; i < 10; i++) { let y = 0, k = .18 + r() * .3; const a = mk(.03, t => ns() * Math.exp(-t * 170)); for (let j = 0; j < a.length; j++) { y += (a[j] - y) * k; a[j] = y; } kk.push(a); }
+  for (let p = 0; p < 75; p++) { let t = r() * .35, rate = .15 + r() * .09, end = 1.6 + r() * 1.5; while (t < end) { const a = kk[r() * 10 | 0], o = t * SR | 0, g = (.25 + r() * .5) * (1 - t / 3.2); for (let j = 0; j < a.length && o + j < kl.length; j++) kl[o + j] += a[j] * g; t += rate * (.9 + r() * .2); } }
+  let m = 0; for (const x of kl) m = Math.max(m, Math.abs(x)); for (let i = 0; i < kl.length; i++) kl[i] *= .8 / m; roh.klatsch = kl;
+  const ra = tp(tp(mk(4, () => ns()), .07), .12); for (let i = 0; i < 6000; i++) { const u = i / 6000; ra[i] = ra[i] * u + ra[ra.length - 6000 + i] * (1 - u); } roh.raunen = ra.subarray(0, ra.length - 6000);
+  roh.ir = mk(1, t => ns() * Math.exp(-t * 6.5));
+}
+function tonAn() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (!AC) {
+      AC = new (window.AudioContext || window.webkitAudioContext)(); aus = AC.createGain(); aus.gain.value = S.ton ? .9 : 0; const co = AC.createDynamicsCompressor(); aus.connect(co); co.connect(AC.destination);
+      for (const k in roh) { const b = AC.createBuffer(1, roh[k].length, SR); b.getChannelData(0).set(roh[k]); KL[k] = b; }
+      hall = AC.createConvolver(); hall.buffer = KL.ir; const hg = AC.createGain(); hg.gain.value = .3; hall.connect(hg); hg.connect(aus);
+      const q = AC.createBufferSource(), g = AC.createGain(); q.buffer = KL.raunen; q.loop = true; g.gain.value = .16; q.connect(g); g.connect(aus); q.start();
+    }
+    if (AC.state !== 'running') AC.resume().catch(() => { });
+  } catch (e) { }
+}
+function klang(k, g, x = 0) {
+  if (!AC || !S.ton || G.demo || AC.state !== 'running' || !KL[k]) return;
+  const q = AC.createBufferSource(), v = AC.createGain(); q.buffer = KL[k]; q.playbackRate.value = k === 'klatsch' ? 1 : .94 + Math.random() * .12; v.gain.value = g; q.connect(v); let z = v;
+  if (AC.createStereoPanner) { z = AC.createStereoPanner(); z.pan.value = clamp(x / 4, -1, 1); v.connect(z); } z.connect(aus); if (k !== 'klatsch') z.connect(hall); q.start();
+}
+function aufprall(e) {
+  const g = clamp(e.s / 22, .12, 1);
+  if (e.k === 4) { klang('boden', g * .8, e.x); effekt(e.x, .02, e.z, 4, .6 + g * .5); }
+  else if (e.k === 5) { klang('blech', .4 + g * .6, e.x); effekt(e.x, e.y, .02, 1, 1.4, '#ff6a4a'); }
+  else { klang('wand', g, e.x); effekt(e.x, e.y, e.z, e.k === 2 ? 2 : 1, .7 + g, LOOK[G.court].gl); }
+}
+const ZW = ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn'], wort = n => ZW[n] || String(n);
+function sage(t) { if (!S.ansage || !S.ton || G.demo || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'de-DE'; u.rate = 1.05; u.volume = .9; speechSynthesis.speak(u); } catch (e) { } }
+
+/* ===== Anzeige ===== */
+const alt = {}, txt = (id, v) => { if (alt[id] !== v) { alt[id] = v; $(id).textContent = v; } }, kl = (el, k, an) => { if (el.classList.contains(k) !== !!an) el.classList.toggle(k, !!an); };
+let rufT = 0;
+function ruf(a, b, d) { const r = $('ruf'); r.children[0].textContent = a; r.children[1].textContent = b || ''; kl(r, 'an', 1); rufT = performance.now() + d * 1000; }
+function hinweis(t) { if (alt.tipp === t) return; alt.tipp = t; $('tipp').textContent = t; kl($('tipp'), 'weg', !t); }
+function ballStatus() {               // Satzball oder Matchball?
+  if (G.ph !== 'serve' && G.ph !== 'rally') return ''; for (let i = 0; i < 2; i++) if (G.sc[i] >= ZIEL - 1 && G.sc[i] > G.sc[1 - i]) return G.gm[i] + 1 > G.best / 2 ? 'Matchball' : 'Satzball'; return '';
+}
+function anzeige(von) {
+  G.pl.forEach((p, i) => { txt('n' + i, p.name); $('n' + i).style['border' + (i ? 'Right' : 'Left') + 'Color'] = p.farbe; txt('g' + i, String(G.gm[i])); kl($('a' + i), 'an', G.srv === i); });
+  txt('p', G.sc[0] + ' - ' + G.sc[1]); const bs = ballStatus(); if (bs) txt('reiter', bs); kl($('reiter'), 'weg', !bs);
+  const nw = G.pl[G.win] ? G.pl[G.win].name : '', ichW = G.win === G.ich;
+  if (G.ph === 'punkt') { ruf('Punkt für ' + nw, G.why, 1.7); if (G.stat && G.stat.bw) klang('klatsch', G.rl > 7 ? .8 : .4); if (G.rl > 9) G.pl[G.win].jubel = G.t + 1.2; }
+  if (G.ph === 'pause') { const h = G.hist[G.hist.length - 1]; ruf('Satz für ' + nw, h ? h[G.win] + ' zu ' + h[1 - G.win] : '', 3.6); klang('klatsch', .9); G.pl[G.win].jubel = G.t + 2; sage('Satz ' + nw); }
+  if (G.ph === 'ende') { ruf(ichW ? 'Gewonnen!' : 'Spiel, Satz, ' + nw, '', 2.2); klang('klatsch', 1); G.pl[G.win].jubel = G.t + 4; sage('Spiel ' + nw); setTimeout(() => { if (G.ph === 'ende' && !G.demo) ergebnis(); }, 2400); }
+  if (G.ph === 'serve') {
+    const a = G.sc[G.srv], b = G.sc[1 - G.srv]; if (a || b) sage((a === b ? wort(a) + ' beide' : wort(a) + ', ' + wort(b)) + (bs ? '. ' + bs : '')); else ruf('Satz ' + (G.hist.length + 1), 'Aufschlag ' + G.pl[G.srv].name, 1.6);
+    if (G.srv === G.ich) hinweis('Dein Aufschlag: Drive oder Lob drücken'); else hinweis(S.gespielt < 2 && !a && !b ? 'Links laufen. Rechts schlagen, sobald der Gegner getroffen hat.' : '');
+  } else hinweis('');
+  if (von !== G.ph) G.rl = 0;
+}
+function hudBild() {
+  if (rufT && performance.now() > rufT) { rufT = 0; kl($('ruf'), 'an', 0); }
+  const ich = G.pl[G.ich], sv = G.ph === 'serve' && G.srv === G.ich; for (const [id, k] of TAST) { const el = $(id); kl(el, 'scharf', ich.arm === k); kl(el, 'matt', sv ? (k === 'S' || k === 'B') : false); }
+  if (G.ball) G.rl = G.ball.n;
+}
+function ergebnis() {
+  $('eTitel').textContent = G.win === G.ich ? 'Du hast gewonnen' : G.pl[G.win].name + ' hat gewonnen';
+  const tb = $('eTab'); tb.textContent = ''; G.pl.forEach((p, i) => { const tr = tb.insertRow(); tr.insertCell().textContent = p.name; G.hist.forEach(h => { const c = tr.insertCell(); c.textContent = h[i]; if (h[i] < h[1 - i]) c.style.opacity = .55; }); const c = tr.insertCell(); c.textContent = G.gm[i]; c.style.color = 'var(--gold)'; });
+  const st = G.stat || neuStat(), es = $('eStat'); es.textContent = ''; for (const z of [[st.win[0], 'Gewinnschläge', st.win[1]], [st.fehl[0], 'Eigene Fehler', st.fehl[1]], [st.hecht[0], 'Hechtsprünge', st.hecht[1]], ['', 'Längster Ballwechsel: ' + st.lang + ' Schläge', '']]) for (const x of z) { const s = document.createElement('span'); s.textContent = x; es.append(s); }
+  const gast = G.modus === 'gast'; kl($('bNochmal'), 'weg', gast); kl($('eWarte'), 'weg', !gast); $('bNochmal').textContent = G.modus === 'host' ? 'Zurück in die Lobby' : 'Revanche'; $('bZurueck').textContent = G.modus === 'solo' ? 'Zum Menü' : 'Raum verlassen'; zeig('sErg');
+}
+
+/* ===== Menüs ===== */
+let schirm = '', davor = 'sMenu';
+function zeig(id) {
+  if (id === 'zurueck') id = davor; if (id === 'sHilfe' || id === 'sOpt') davor = schirm || 'sMenu';
+  document.querySelectorAll('.scr').forEach(s => kl(s, 'weg', s.id !== id)); schirm = id; kl($('spiel'), 'weg', G.demo || !!id && id !== 'sPause' && id !== 'sErg' && G.demo);
+  if (id === 'sOpt') protokollZeigen(); if (id === 'sMenu') pruefeUpdate(); if (id) loslassen();
+}
+function fehler(t, d = 4.5) { const f = $('fehler'); f.textContent = t; kl(f, 'weg', !t); clearTimeout(fehler.t); if (t && d) fehler.t = setTimeout(() => kl(f, 'weg', 1), d * 1000); }
+function wahlen() {
+  document.querySelectorAll('.wahl').forEach(w => {
+    const k = w.dataset.opt, inLobby = !!w.closest('#sLobby'), src = inLobby && NET.rolle === 'gast' ? NET.cfg : S; w.textContent = ''; kl(w, 'fest', inLobby && NET.rolle === 'gast');
+    for (const [n, v] of OPT[k]) { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', src[k] === v); kl(b, 'an', src[k] === v); b.onclick = () => { if (inLobby && NET.rolle === 'gast') return; S[k] = v; sichern(); if (k === 'court' && G.demo) { G.court = v; courtMalen(); } if (k === 'ton') { tonAn(); if (aus) aus.gain.value = v ? .9 : 0; } if (k === 'seite') { kl(document.body, 'links', v); einpassen(); } if (k === 'fps') kl($('mess'), 'weg', !v); wahlen(); if (inLobby) lobbySenden(); }; w.append(b); }
+  });
+  const f = $('farben'); f.textContent = ''; FARBEN.forEach((c, i) => { const b = document.createElement('button'), x = document.createElement('i'); b.setAttribute('aria-label', 'Trikotfarbe ' + (i + 1)); x.style.background = c; if (i === 7) x.style.borderColor = '#7d8bc4'; kl(b, 'an', S.farbe === i); b.append(x); b.onclick = () => { S.farbe = i; sichern(); wahlen(); }; f.append(b); });
+}
+const meinName = () => sauber(S.name) || 'Spieler';
+function solo() {
+  const L0 = NIVEAU[S.lv], fg = S.farbe === 4 ? 5 : 4; S.gespielt++; sichern();
+  starte({ modus: 'solo', ich: 0, tempo: S.tempo, best: S.best, court: S.court, pl: [{ name: sauber(S.name) || 'Du', farbe: FARBEN[S.farbe], art: 'ich' }, { name: L0.name, farbe: FARBEN[fg], art: 'bot', lv: S.lv }] }); insSpiel();
+}
+function insSpiel() { fehler(''); zeig(''); kl($('spiel'), 'weg', 0); anzeige(''); try { document.activeElement.blur(); } catch (e) { } }
+function insMenue(id = 'sMenu') { G.pause = false; hinweis(''); rufT = 1; try { speechSynthesis.cancel(); } catch (e) { } starteDemo(); zeig(id); }
+function pause() { if (G.demo || G.ph === 'ende') return; const s = G.modus === 'solo'; if (s) G.pause = true; $('pTitel').textContent = s ? 'Pause' : 'Menü'; $('pText').textContent = s ? '' : 'Das Spiel läuft währenddessen weiter.'; zeig('sPause'); }
+
+/* ===== Steuerung ===== */
+const TAST = [['tD', 'D'], ['tS', 'S'], ['tL', 'L'], ['tB', 'B']], ST = { id: null, x: 0, y: 0, ix: 0, iz: 0 }, TA = {};
+function stickRuhe() { if (ST.id !== null) return; const s = $('stick').style, eng = innerWidth < 350 ? 66 : 96, x = S.seite ? innerWidth - eng : eng, hoch = innerHeight > innerWidth; s.left = Math.min(x, S.seite ? 9999 : innerWidth * .27 + 10) + 'px'; s.top = innerHeight - (hoch ? 118 : 100) + 'px'; $('knauf').style.transform = ''; kl($('stick'), 'an', 0); }
+function loslassen() { ST.id = null; ST.ix = ST.iz = 0; for (const k in TA) TA[k] = 0; stickRuhe(); }
+function steuerung() {
+  const t = $('touch'), R = 50;
+  t.addEventListener('pointerdown', e => { tonAn(); if (G.demo || schirm || ST.id !== null) return; const li = e.clientX < innerWidth * .55; if (S.seite ? e.clientX < innerWidth * .45 : !li) return; ST.id = e.pointerId; ST.x = clamp(e.clientX, 64, innerWidth - 64); ST.y = clamp(e.clientY, 64, innerHeight - 40); const s = $('stick').style; s.left = ST.x + 'px'; s.top = ST.y + 'px'; kl($('stick'), 'an', 1); zieh(e); });
+  const zieh = e => { let dx = e.clientX - ST.x, dy = e.clientY - ST.y, l = Math.hypot(dx, dy); if (l > R) { if (l > R * 1.5) { const f = (l - R * 1.5) / l; ST.x += dx * f; ST.y += dy * f; const s = $('stick').style; s.left = ST.x + 'px'; s.top = ST.y + 'px'; } dx *= R / l; dy *= R / l; l = R; } $('knauf').style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`; const g = l < 7 ? 0 : 1 / R; ST.ix = dx * g; ST.iz = dy * g; };
+  addEventListener('pointermove', e => { if (e.pointerId === ST.id) zieh(e); });
+  const ab = e => { if (e.pointerId === ST.id) { ST.id = null; ST.ix = ST.iz = 0; stickRuhe(); } for (const [id] of TAST) if ($(id).pid === e.pointerId) { $(id).pid = null; kl($(id), 'druck', 0); } };
+  addEventListener('pointerup', ab); addEventListener('pointercancel', ab);
+  for (const [id, k] of TAST) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tonAn(); $(id).pid = e.pointerId; kl($(id), 'druck', 1); if (!schirm && !G.pause) druck(G.pl[G.ich], k); });
+  const kk = { KeyJ: 'D', Space: 'D', KeyK: 'S', KeyI: 'L', KeyL: 'B' };
+  addEventListener('keydown', e => { if (/INPUT/.test(document.activeElement.tagName)) return; if (e.code === 'Escape') { schirm === 'sPause' ? weiter() : pause(); return; } if (G.demo || schirm) return; TA[e.code] = 1; if (kk[e.code] && !e.repeat) { tonAn(); druck(G.pl[G.ich], kk[e.code]); } if (/Arrow|Space/.test(e.code)) e.preventDefault(); });
+  addEventListener('keyup', e => { TA[e.code] = 0; }); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
+  document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => { tonAn(); zeig(b.dataset.zu); });
+  $('pause').onclick = pause; $('bWeiter').onclick = weiter; $('bSolo').onclick = () => { tonAn(); solo(); };
+  $('bEnde').onclick = $('bZurueck').onclick = () => { netzEnde(true); insMenue(); }; $('bNochmal').onclick = () => { if (G.modus === 'host') zurLobby(); else solo(); };
+  $('name').value = S.name; $('name').oninput = e => { S.name = sauber(e.target.value); sichern(); };
+  $('code').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  $('bHost').onclick = () => { tonAn(); host(); }; $('bJoin').onclick = () => { tonAn(); const c = $('code').value; if (c.length !== 6) return fehler('Der Raumcode hat 6 Zeichen.'); join(c); }; $('bStart').onclick = () => { tonAn(); hostStart(); }; $('bRaus').onclick = () => { netzEnde(true); wahlen(); zeig('sMenu'); };
+  $('bTeil').onclick = async () => { const u = new URL(location.href.split(/[?#]/)[0]); u.searchParams.set('c', NET.code); try { if (navigator.share) await navigator.share({ title: 'Glaskasten', text: 'Squash? Raumcode ' + NET.code, url: u.href }); else { await navigator.clipboard.writeText(u.href); fehler('Link kopiert', 2); } } catch (e) { if (!e || e.name !== 'AbortError') fehler('Teilen geht hier nicht. Gib den Code ' + NET.code + ' einfach weiter.'); } };
+}
+function weiter() { G.pause = false; zeig(''); }
+function eingabe() {
+  let x = ST.ix, z = ST.iz; if (ST.id === null) { x = (TA.KeyD || TA.ArrowRight ? 1 : 0) - (TA.KeyA || TA.ArrowLeft ? 1 : 0); z = (TA.KeyS || TA.ArrowDown ? 1 : 0) - (TA.KeyW || TA.ArrowUp ? 1 : 0); const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } }
+  const p = G.pl[G.ich]; if (p.art === 'ich') { p.ix = p.zx = x; p.iz = p.zz = z; if (Math.hypot(x, z) > .5 && G.ph === 'serve' && G.srv !== p.id && G.t > G.pt + 1.2) p.ziel = null; }
+}
+
+/* ===== Mehrspieler ===== */
+const NET = { rolle: '', peer: null, conns: [], hc: null, code: '', cfg: {}, gast: null, letzt: 0, sT: 0, pT: 0, spiel: false, warn: false };
+function makeCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(6)), v => a[v % a.length]).join(''); }
+const neuPeer = id => { const o = window.PEER_TEST; return id ? (o ? new Peer(id, o) : new Peer(id)) : (o ? new Peer(o) : new Peer()); };
+const NETZFEHL = { network: 'Keine Verbindung zum Vermittlungsdienst. Internet prüfen.', 'server-error': 'Der Vermittlungsdienst antwortet nicht. Bitte gleich noch einmal versuchen.', 'socket-error': 'Die Verbindung zum Vermittlungsdienst ist abgerissen.', 'browser-incompatible': 'Dieser Browser kann keine direkte Verbindung aufbauen.', webrtc: 'Die direkte Verbindung klappt in diesem Netz nicht. Versucht es im WLAN.', 'peer-unavailable': 'Raum nicht gefunden. Stimmt der Code?' };
+const showError = t => fehler(NETZFEHL[t] || t);
+const broadcast = m => { for (const c of NET.conns) if (c.open) c.send(m); };
+function netzSenden(m) { if (NET.rolle === 'host') broadcast(m); else if (NET.hc && NET.hc.open) NET.hc.send(m); }
+const da = () => { if (window.Peer) return true; showError('Der Mehrspieler-Teil konnte nicht geladen werden. Internet prüfen und neu öffnen.'); return false; };
+function host() {
+  if (!da()) return; netzEnde(false); NET.rolle = 'host'; NET.code = makeCode(); NET.gast = null; $('bHost').disabled = true; $('bHost').textContent = 'Raum wird geöffnet …';
+  const p = NET.peer = neuPeer(PREFIX + NET.code), frei = () => { $('bHost').disabled = false; $('bHost').textContent = 'Raum öffnen'; };
+  p.on('open', () => { frei(); if (NET.peer === p && schirm === 'sMulti') { lobby(); zeig('sLobby'); } });
+  p.on('connection', c => { c.on('data', m => { try { fromGuest(c, m); } catch (e) { } }); c.on('close', () => gastWeg(c)); c.on('error', () => gastWeg(c)); });
+  p.on('disconnected', () => { if (NET.peer === p && !p.destroyed) setTimeout(() => { try { if (NET.peer === p && p.disconnected) p.reconnect(); } catch (e) { } }, 1500); });
+  p.on('error', e => { frei(); if (NET.peer !== p) return; if (e.type === 'unavailable-id') { host(); return; } if (e.type === 'peer-unavailable') return; if (!NET.gast) showError(e.type); });
+}
+function join(code) {
+  if (!da()) return; netzEnde(false); NET.rolle = 'gast'; NET.code = code; const b = $('bJoin'), frei = () => { b.disabled = false; b.textContent = 'Beitreten'; }; b.disabled = true; b.textContent = 'Verbinde …'; NET.frei = frei;
+  const p = NET.peer = neuPeer(), zu = setTimeout(() => { if (NET.peer === p && !NET.drin) { netzEnde(false); showError('Keine Verbindung zustande gekommen. Im selben WLAN klappt es am sichersten.'); } }, 14000); NET.zu = zu;
+  p.on('open', () => { if (NET.peer !== p) return; const c = NET.hc = p.connect(PREFIX + code, { reliable: true }); c.on('open', () => c.send({ a: 'hi', v: PROTO, name: meinName(), f: S.farbe })); c.on('data', m => { try { if (NET.hc === c) fromHost(m); } catch (e) { } }); c.on('close', () => { if (NET.hc === c) abbruch('Verbindung zum Gastgeber verloren.'); }); });
+  p.on('error', e => { if (NET.peer !== p) return; if (NET.drin && e.type !== 'webrtc') return; netzEnde(false); showError(e.type); });
+}
+function netzEnde(sagen) {
+  if (sagen && NET.rolle) netzSenden({ a: 'gone' }); clearTimeout(NET.zu); if (NET.frei) NET.frei(); const p = NET.peer; NET.peer = null; NET.hc = null; NET.conns = []; NET.rolle = ''; NET.drin = false; NET.spiel = false; NET.gast = null; NET.warn = false; if (p) setTimeout(() => { try { p.destroy(); } catch (e) { } }, sagen ? 250 : 0);
+}
+function abbruch(t) { const spielte = !G.demo; netzEnde(false); if (spielte || schirm === 'sLobby') insMenue('sMenu'); fehler(t, 6); }
+function gastWeg(c) {
+  if (!NET.conns.includes(c)) return; NET.conns = NET.conns.filter(x => x !== c); const n = NET.gast ? NET.gast.name : 'Der Gast'; NET.gast = null;
+  if (NET.spiel) { NET.spiel = false; insMenue('sLobby'); } if (NET.rolle === 'host') { lobby(); fehler(n + ' hat den Raum verlassen.'); }
+}
+const cfgPruef = c => ({ best: OPT.best.some(o => o[1] === c.best) ? c.best : 3, tempo: OPT.tempo.some(o => o[1] === c.tempo) ? c.tempo : .87, court: OPT.court.some(o => o[1] === c.court) ? c.court : 0 });
+const spielerListe = () => { const l = [{ n: meinName(), f: S.farbe }]; if (NET.gast) l.push({ n: NET.gast.name, f: NET.gast.f }); return l; };
+function lobbySenden() { lobby(); broadcast({ a: 'lobby', pl: spielerListe(), cfg: { best: S.best, tempo: S.tempo, court: S.court } }); }
+function lobby(l) {
+  const h = NET.rolle === 'host'; l = l || spielerListe(); $('raum').textContent = NET.code; const li = $('liste'); li.textContent = ''; for (let i = 0; i < 2; i++) { const d = document.createElement('div'), x = document.createElement('i'), s = document.createElement('small'); d.className = 'sp'; x.style.background = l[i] ? FARBEN[l[i].f] : 'transparent'; x.style.border = '2px solid #7d8bc4'; d.append(x, l[i] ? l[i].n : 'Platz frei'); s.textContent = i ? (l[i] ? 'Gast' : 'wartet auf Beitritt') : 'Gastgeber'; d.append(s); li.append(d); }
+  kl($('bStart'), 'weg', !h); kl($('warte'), 'weg', h); $('bStart').disabled = !l[1]; wahlen();
+}
+function fromGuest(c, m) {
+  if (!m || typeof m !== 'object') return; NET.letzt = performance.now();
+  if (m.a === 'hi') {
+    if (m.v !== PROTO) { c.send({ a: 'no', g: 'Ihr habt verschiedene Versionen. Bitte beide das Spiel neu öffnen.' }); setTimeout(() => c.close(), 400); return; }
+    if (NET.gast) { c.send({ a: 'no', g: NET.spiel ? 'Dort läuft schon ein Spiel.' : 'Der Raum ist voll.' }); setTimeout(() => c.close(), 400); return; }
+    let f = zahl(m.f, 0, 7, 4) | 0; if (f === S.farbe) f = (f + 3) % 7; let n = sauber(m.name) || 'Gast'; if (n === meinName()) n = n.slice(0, 10) + ' 2'; NET.gast = { name: n, f }; NET.conns = [c]; lobbySenden(); klang('klatsch', .3); return;
+  }
+  if (!NET.conns.includes(c)) return;
+  if (m.a === 'ping') c.send({ a: 'pong', c: m.c }); else if (m.a === 'gone') { gastWeg(c); try { c.close(); } catch (e) { } }
+  else if (m.a === 'hid') { NET.fernWeg = !!m.on; } else if (NET.spiel) spielPost(m, 1);
+}
+function fromHost(m) {
+  if (!m || typeof m !== 'object') return; NET.letzt = performance.now();
+  if (m.a === 'no') { netzEnde(false); showError(String(m.g || 'Beitritt abgelehnt').slice(0, 120)); }
+  else if (m.a === 'lobby') { NET.drin = true; clearTimeout(NET.zu); if (NET.frei) NET.frei(); NET.cfg = cfgPruef(m.cfg || {}); const l = (Array.isArray(m.pl) ? m.pl : []).slice(0, 2).map(p => ({ n: sauber(p.n) || 'Spieler', f: zahl(p.f, 0, 7, 0) | 0 })); lobby(l); if (!NET.spiel) zeig('sLobby'); }
+  else if (m.a === 'go') { const c = cfgPruef(m.cfg || {}), l = (m.pl || []).slice(0, 2); NET.spiel = true; S.gespielt++; sichern(); starte({ modus: 'gast', ich: 1, ...c, pl: [0, 1].map(i => ({ name: sauber(l[i] && l[i].n) || 'Spieler', farbe: FARBEN[zahl(l[i] && l[i].f, 0, 7, i) | 0], art: i ? 'ich' : 'netz' })) }); insSpiel(); }
+  else if (m.a === 'back') { NET.spiel = false; insMenue('sLobby'); } else if (m.a === 'gone') abbruch('Der Gastgeber hat den Raum geschlossen.');
+  else if (m.a === 'pong') { const r = (performance.now() - zahl(m.c, 0, 1e12)) / 1000; if (r > 0 && r < 2) { U.r.push(r); if (U.r.length > 8) U.r.shift(); U.rtt = Math.min(...U.r); U.lat = U.rtt / 2; } } else if (NET.spiel) spielPost(m, 0);
+}
+function hostStart() {
+  if (!NET.gast) return; const l = spielerListe(), cfg = { best: S.best, tempo: S.tempo, court: S.court }; NET.spiel = true; NET.fernWeg = false; S.gespielt++; sichern(); broadcast({ a: 'go', cfg, pl: l });
+  starte({ modus: 'host', ich: 0, ...cfg, pl: l.map((p, i) => ({ name: p.n, farbe: FARBEN[p.f], art: i ? 'netz' : 'ich' })) }); NET.letzt = performance.now(); insSpiel();
+}
+function zurLobby() { NET.spiel = false; broadcast({ a: 'back' }); insMenue('sLobby'); lobbySenden(); }
+const reihe = (a, n, lo, hi) => Array.isArray(a) && a.length === n && a.every(v => typeof v === 'number' && isFinite(v)) ? a.map(v => clamp(v, lo, hi)) : null;
+function spielPost(m, wer) {
+  const p = G.pl[wer];
+  if (m.a === 's') {
+    if (G.modus === 'gast') { const h = m.h ? String(m.h) : ''; const T = zahl(m.t, 0, 1e7); if (h !== U.hostH) { U.off = []; U.hostH = h; } U.hostT = T; if (h) G.t = T; else { U.off.push(T - jetztS() * G.tempo); if (U.off.length > 30) U.off.shift(); } }
+    p.netz = { x: zahl(m.x, -3, 3), z: zahl(m.z, .3, 9.5, 6), vx: zahl(m.vx, -9, 9), vz: zahl(m.vz, -9, 9), t: zahl(m.t, 0, 1e7) }; p.fernArm = m.ar === 1 || m.ar === -1 ? m.ar : 0; p.zx = zahl(m.zx, -1, 1);
+    const sw = reihe(m.sw, 5, -10, 1e7), dv = reihe(m.dv, 4, -10, 1e7); if (sw && (!p.sw || !p.sw.hit || sw[1] > p.sw.tc + .3)) p.sw = { s: sw[0] < 0 ? -1 : 1, tc: sw[1], p: [clamp(sw[2], -3.2, 3.2), clamp(sw[3], 0, 3), clamp(sw[4], 0, 9.7)], d: [0, -1] };
+    p.dv = dv ? { t0: dv[0], tc: Math.max(dv[0] + .1, dv[1]), dx: clamp(dv[2], -1, 1), dz: clamp(dv[3], -1, 1) } : null; if (m.wu && G.ph === 'serve' && !p.wurf && p.sw) p.wurf = { t: p.sw.tc - .46, tc: p.sw.tc + .15, p: p.sw.p, fern: 1 }; p.ziel = m.zi ? p.ziel : null; return;
+  }
+  if (m.a === 'hit') {
+    const h = m.h || {}, P = reihe(h.p, 3, -3.2, 9.7), v = reihe(h.v, 3, -45, 45); if (!P || !v || h.r !== G.r || h.who !== wer) return;
+    if (h.srv ? !(G.ph === 'serve' && G.srv === wer) : !(G.ph === 'rally' && G.ball && G.ball.dran === wer && h.n === G.ball.n + 1)) return;
+    const t = zahl(h.t, G.t - 1.2, G.t + .1, G.t); if (!h.srv && (t - G.ball.t0) * HZ > G.ball.tot.i + 3) return;
+    nimmSchlag({ r: G.r, n: h.srv ? 1 : h.n | 0, who: wer, t, p: P, v, k: String(h.k).slice(0, 1), srv: h.srv ? G.side : 0, dv: h.dv ? 1 : 0 }); p.fernArm = 0; return;
+  }
+  if (m.a === 'st' && G.modus === 'gast') {
+    const s = m.s || {}, zw = (a, x) => reihe(a, 2, 0, 999) || x; if (!['serve', 'rally', 'punkt', 'pause', 'ende'].includes(s.ph)) return; const st = s.stat || {};
+    zustand({ ph: s.ph, t: zahl(s.t, 0, 1e7), srv: s.srv ? 1 : 0, side: s.side < 0 ? -1 : 1, sc: zw(s.sc, [0, 0]), gm: zw(s.gm, [0, 0]), hist: (Array.isArray(s.hist) ? s.hist : []).slice(0, 5).map(h => zw(h, [0, 0])), r: zahl(s.r, 0, 1e6) | 0, win: s.win ? 1 : 0, why: String(s.why || '').slice(0, 40), stat: { lang: zahl(st.lang, 0, 9999), ges: zahl(st.ges, 0, 99999), bw: zahl(st.bw, 0, 9999), win: zw(st.win, [0, 0]), fehl: zw(st.fehl, [0, 0]), hecht: zw(st.hecht, [0, 0]) } });
+  }
+}
+function folgeNetz(p, dt) {
+  const n = p.netz; if (!n) return; const a = clamp(G.t - n.t, 0, .25), f = 1 - Math.exp(-dt * 15), zx = clamp(n.x + n.vx * a, -2.95, 2.95), zz = clamp(n.z + n.vz * a, .35, 9.45); if (Math.hypot(zx - p.x, zz - p.z) > 2.5) { p.x = zx; p.z = zz; } p.x += (zx - p.x) * f; p.z += (zz - p.z) * f; p.vx += (n.vx - p.vx) * f; p.vz += (n.vz - p.vz) * f;
+}
+const r3 = v => Math.round(v * 1000) / 1000;
+function netzTakt(now) {
+  if (!NET.rolle) return; const verb = NET.rolle === 'host' ? NET.conns.length : NET.drin; if (!verb) return;
+  if (NET.rolle === 'gast' && now - NET.pT > (NET.spiel ? 700 : 1500)) { NET.pT = now; netzSenden({ a: 'ping', c: now }); }
+  if (NET.spiel && now - NET.sT > 48) {
+    NET.sT = now; const p = G.pl[G.ich], s = p.sw, m = { a: 's', t: r3(G.t), x: r3(p.x), z: r3(p.z), vx: r3(p.vx), vz: r3(p.vz), zx: r3(p.zx), ar: p.arm ? (s ? s.s : 1) : 0 };
+    if (s && !s.hit) m.sw = [s.s, r3(s.tc), r3(s.p[0]), r3(s.p[1]), r3(s.p[2])]; if (p.dv) m.dv = [r3(p.dv.t0), r3(p.dv.tc), r3(p.dv.dx), r3(p.dv.dz)]; if (p.wurf) m.wu = 1; if (p.ziel) m.zi = 1; if (NET.rolle === 'host') m.h = G.halt; netzSenden(m);
+  }
+  const still = now - NET.letzt, warn = NET.spiel && (still > 1800 || NET.fernWeg || (NET.rolle === 'gast' && !!U.hostH));
+  if (NET.rolle === 'host' && NET.spiel) { const h = warn ? 'w' : ''; if (G.halt !== h) G.halt = h; }
+  if (warn !== NET.warn) { NET.warn = warn; if (warn) fehler('Warte auf ' + G.pl[1 - G.ich].name + ' …', 0); else fehler(''); }
+  if (still > (NET.fernWeg ? 35000 : 15000)) { if (NET.rolle === 'gast') abbruch('Verbindung zum Gastgeber verloren.'); else if (NET.spiel || NET.gast) { const c = NET.conns[0]; try { c.close(); } catch (e) { } gastWeg(c); } }
+}
+
+/* ===== Ruckel-Protokoll ===== */
+const J = { n: 0, sum: 0, fps: 0, js: 0, max: 0, l: [], mk: '', mt: 0, best: '', bd: 0, t0: 0 };
+function marke(n) { const t = performance.now(); if (J.mk) { const d = t - J.mt; if (d > J.bd) { J.bd = d; J.best = J.mk; } } J.mk = n; J.mt = t; }
+function messen(roh0, js, now) {
+  J.n++; J.sum += roh0; J.js += js; J.max = Math.max(J.max, roh0); if (roh0 > 25 && roh0 < 2000 && !G.demo && !schirm) { J.l.push({ ms: roh0, js, w: js > 9 ? J.best : 'Browser oder Grafik', t: G.t }); if (J.l.length > 200) { J.l.sort((a, b) => b.ms - a.ms); J.l.length = 100; } }
+  if (J.sum > 1000) { J.fps = J.n * 1000 / J.sum; if (S.fps) $('mess').textContent = J.fps.toFixed(0) + ' fps  längstes ' + J.max.toFixed(0) + ' ms\nRechnen ' + (J.js / J.n).toFixed(1) + ' ms' + (NET.drin && NET.rolle === 'gast' ? '  Ping ' + (U.rtt * 1000 | 0) : ''); J.n = J.sum = J.js = J.max = 0; }
+}
+function protokollZeigen() { const l = J.l.slice().sort((a, b) => b.ms - a.ms).slice(0, 12); $('protokoll').textContent = `Version ${VERSION}, ${innerWidth} × ${innerHeight}, ${J.fps.toFixed(0)} fps\n` + (l.length ? l.map(e => `${e.ms.toFixed(0)} ms, gerechnet ${e.js.toFixed(0)} ms, ${e.w}`).join('\n') : 'Noch keine Aussetzer über 25 ms im Spiel.'); }
+
+/* ===== Hauptschleife: 60 Bilder pro Sekunde ===== */
+let lT = 0, lD = 0, takt = 16, gerade = false;
+function bild(ts) {
+  requestAnimationFrame(bild); const r = ts - lT; lT = ts; takt += (Math.min(r, 50) - takt) * .05; if (takt < 11.5) { gerade = !gerade; if (gerade) return; }
+  const roh0 = ts - lD; lD = ts; if (roh0 <= 0) return; let dt = roh0 / 1000; const n = Math.round(dt * 60); if (n >= 1 && n <= 4 && Math.abs(dt - n / 60) < .0045) dt = n / 60;
+  einBild(dt, roh0);
+}
+function einBild(dt, roh0) {
+  const a = performance.now(); J.bd = 0; J.best = ''; J.mk = ''; marke('Netz'); netzTakt(a); marke('Spiel'); if (!G.demo && !schirm) eingabe(); else if (!G.demo) { const p = G.pl[G.ich]; p.ix = p.iz = 0; }
+  const g = uhr(dt); rechne(g); if (!G.demo) hudBild(); zeichne(Math.min(dt, .1), g); marke(''); messen(roh0, performance.now() - a, a);
+}
+function pruefeUpdate() {
+  if (!/^http/.test(location.protocol) || NET.rolle) return;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(({ v }) => { if (v > VERSION && G.demo && !NET.rolle && schirm === 'sMenu' && sessionStorage.getItem('upd') !== String(v)) { sessionStorage.setItem('upd', v); const u = new URL(location.href); u.searchParams.set('v', v); location.replace(u); } }).catch(() => { });
+}
+function los() {
+  if (!T3) { $('lade').textContent = 'Die 3D-Bibliothek konnte nicht geladen werden. Bitte Internet prüfen und neu öffnen.'; return; }
+  try { bauWelt(); } catch (e) { $('lade').textContent = 'Dieses Gerät kann die 3D-Ansicht nicht starten.'; console.error(e); return; }
+  G.court = S.court; courtMalen(); tonRechnen(); steuerung(); wahlen(); kl(document.body, 'links', S.seite); kl($('mess'), 'weg', !S.fps); starteDemo(); einpassen();
+  addEventListener('resize', () => { einpassen(); setTimeout(einpassen, 350); });
+  document.addEventListener('visibilitychange', () => { const w = document.hidden; if (AC) w ? AC.suspend() : AC.resume().catch(() => { }); if (w) { loslassen(); if (G.modus === 'solo' && !G.pause) pause(); } if (NET.spiel) { if (NET.rolle === 'gast') netzSenden({ a: 'hid', on: w ? 1 : 0 }); else { G.halt = w ? 'w' : ''; const p = G.pl[0]; broadcast({ a: 's', t: r3(G.t), x: r3(p.x), z: r3(p.z), vx: 0, vz: 0, h: G.halt }); if (!w) NET.letzt = performance.now(); } } });
+  addEventListener('pagehide', () => { if (NET.rolle) netzSenden({ a: 'gone' }); });
+  blitz.forEach(b => b.visible = true); zeichne(.016, .016); blitz.forEach(b => b.visible = false); zeichne(.016, .016);
+  const c = new URLSearchParams(location.search).get('c'); zeig('sMenu'); if (c) { $('code').value = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); zeig('sMulti'); }
+  $('lade').remove(); requestAnimationFrame(bild);
+}
+addEventListener('load', los);
+</script>
+</body>
+</html>
